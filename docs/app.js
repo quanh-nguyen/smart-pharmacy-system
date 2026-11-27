@@ -909,8 +909,7 @@ tabs.forEach((tab) => {
 function updatePrescriptionControls() {
   const medicines = parseMedicineList(medicineInput.value);
   const reading = Boolean(prescriptionOcrController);
-  prescriptionButton.disabled = pharmacySearchBusy || reading || !medicines.length ||
-    medicines.length > 30 || !confirmPrescriptionMedicines.checked;
+  prescriptionButton.disabled = pharmacySearchBusy;
   confirmPrescriptionMedicines.disabled = pharmacySearchBusy || reading || !medicines.length || medicines.length > 30;
   medicineInput.disabled = pharmacySearchBusy || reading;
   fileInput.disabled = pharmacySearchBusy;
@@ -927,7 +926,7 @@ function updatePrescriptionControls() {
     }
     return li;
   }));
-  if (medicines.length > 30) setPrescriptionStatus("Chỉ tìm tối đa 30 loại thuốc mỗi lần. Vui lòng chia nhỏ danh sách.", "error");
+  if (medicines.length > 30) setPrescriptionStatus("Chỉ có thể dùng tối đa 30 loại thuốc để soạn tin nhắn.", "error");
 }
 
 function setPrescriptionStatus(message, state = "ready") {
@@ -939,13 +938,6 @@ function invalidatePrescriptionResults(clearReview = true) {
   prescriptionRevision++;
   if (clearReview) prescriptionReviewItems.clear();
   confirmPrescriptionMedicines.checked = false;
-  if (lastPharmacySearch?.mode === "prescription") {
-    lastPharmacySearch = { ...lastPharmacySearch, mode: "normal" };
-    results.classList.add("hidden");
-    clearMapLayers();
-    pharmacyList.replaceChildren();
-    statusText.textContent = "Danh sách thuốc đã thay đổi. Hãy kiểm tra và tìm lại.";
-  }
 }
 
 function clearPrescriptionImage() {
@@ -1165,7 +1157,6 @@ async function getCurrentSearchOrigin(knownOrigin) {
 }
 
 async function findPharmacies(mode = "normal", knownOrigin = null, nameQuery = "") {
-  if (mode === "prescription") return findPrescriptionPharmacies(knownOrigin);
   if (pharmacySearchBusy) return;
   if (!knownOrigin && !navigator.geolocation) {
     statusText.textContent = "Trình duyệt không hỗ trợ định vị.";
@@ -1226,16 +1217,13 @@ async function findPharmacies(mode = "normal", knownOrigin = null, nameQuery = "
   }
 }
 
-async function findPrescriptionPharmacies(knownOrigin = null) {
-  const requested = medicineInput?.value?.trim() || "";
-  const message = requested
-    ? `Xin chào, tôi muốn hỏi nhà thuốc hiện có các thuốc sau không: ${requested}. Mong nhà thuốc kiểm tra và phản hồi giúp tôi. Xin cảm ơn!`
-    : "Xin chào, tôi muốn hỏi tình trạng thuốc tại nhà thuốc. Mong nhà thuốc hỗ trợ tư vấn giúp tôi. Xin cảm ơn!";
-  window.smartPharmacyContactMessage = message;
-  await findPharmacies("normal", knownOrigin);
-  const heading = document.querySelector(".results-title h2");
-  if (heading) heading.textContent = "Nhà thuốc để liên hệ hỏi thuốc";
-  resultNote.textContent = "Gọi điện hoặc nhắn tin trực tiếp cho nhà thuốc để xác nhận tình trạng thuốc.";
+function findPrescriptionPharmacies() {
+  const selectedOrigin = selectedMapOrigin || lastPharmacySearch?.origin;
+  if (selectedOrigin) return findPharmacies("normal", selectedOrigin);
+  if (lastPharmacySearch?.type === "address") {
+    return searchPharmaciesByAddress(lastPharmacySearch.location);
+  }
+  return findPharmacies("normal");
 }
 
 addListener(
@@ -2060,7 +2048,12 @@ function openDemoChat(pharmacyName, pharmacyAddress) {
   renderDemoConversationList(); selectDemoConversation(id);
   if (typeof dialog.showModal === "function" && !dialog.open) dialog.showModal();
   else dialog.setAttribute("open", "");
-  document.querySelector("#messengerDemoInput").focus();
+  const input = document.querySelector("#messengerDemoInput");
+  if (document.querySelector("#prescription").classList.contains("active") &&
+      confirmPrescriptionMedicines.checked && !input.value.trim()) {
+    input.value = `Xin chào, nhà thuốc có các thuốc sau không? ${parseMedicineList(medicineInput.value).map(medicineLabel).join(", ")}`.slice(0, input.maxLength);
+  }
+  input.focus();
 }
 function submitDemoMessage(event) {
   event.preventDefault();

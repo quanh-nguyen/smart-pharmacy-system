@@ -11,12 +11,10 @@ router.get('/v1/me', authenticate, async (req, res) => {
 
 router.get('/owner/workspace', authenticate, authorize('pharmacy'), async (req, res) => {
   const [stores] = await pool.query('SELECT id FROM pharmacies WHERE owner_id = ? AND is_active = 1', [req.user.id]);
-  if (!stores.length) return res.json({ pharmacy: null, inventory: [] });
-  const pharmacy = await require('../catalog/src/modules/pharmacies/pharmacies.service').getById(stores[0].id);
-  const [inventory] = await pool.query(`SELECT m.id AS medicine_id, m.name, m.category, m.unit,
-    m.strength, m.is_prescription, i.quantity, i.price FROM inventory i
-    JOIN medicines m ON m.id = i.medicine_id WHERE i.pharmacy_id = ? AND m.is_active = 1 ORDER BY m.name`, [pharmacy.id]);
-  res.json({ pharmacy, inventory });
+  const pharmacy = stores.length
+    ? await require('../catalog/src/modules/pharmacies/pharmacies.service').getById(stores[0].id)
+    : null;
+  res.json({ pharmacy });
 });
 
 router.get('/admin/accounts', authenticate, authorize('admin'), async (req, res) => {

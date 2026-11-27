@@ -1,5 +1,4 @@
 const ApiError = require('../utils/ApiError');
-const sqlDb = require('../db/mysql');
 const logger = require('../config/logger');
 const formatValidationIssues = require('../utils/formatValidationIssues');
 
@@ -27,20 +26,6 @@ const safeField = (field) => {
   const parts = normalized.split('.');
   if (parts.length > 0 && parts.every((part) => PUBLIC_FIELDS.has(part))) return normalized;
   return 'request';
-};
-
-const validationMessage = (kind) => {
-  switch (kind) {
-    case 'required': return 'Trường bắt buộc.';
-    case 'enum': return 'Giá trị không hợp lệ.';
-    case 'cast': return 'Định dạng giá trị không hợp lệ.';
-    case 'minlength': return 'Giá trị ngắn hơn mức cho phép.';
-    case 'maxlength': return 'Giá trị dài hơn mức cho phép.';
-    case 'min': return 'Giá trị nhỏ hơn mức cho phép.';
-    case 'max': return 'Giá trị lớn hơn mức cho phép.';
-    case 'match': return 'Định dạng không hợp lệ.';
-    default: return 'Giá trị không hợp lệ.';
-  }
 };
 
 const errorHandler = (err, req, res, next) => {
@@ -73,18 +58,6 @@ const errorHandler = (err, req, res, next) => {
       field: safeField(item.field),
       message: item.message
     }));
-  } else if (err instanceof sqlDb.Error.ValidationError) {
-    statusCode = 400;
-    message = 'Dữ liệu không hợp lệ.';
-    details = Object.entries(err.errors || {}).map(([field, item]) => ({
-      field: safeField(field),
-      message: validationMessage(item?.kind)
-    }));
-  } else if (err instanceof sqlDb.Error.CastError) {
-    statusCode = 400;
-    const field = safeField(err.path);
-    details = [{ field, message: 'Định dạng giá trị không hợp lệ.' }];
-    message = 'Dữ liệu không hợp lệ.';
   } else if (err instanceof ApiError) {
     if (err.statusCode >= 400 && err.statusCode < 500) {
       statusCode = err.statusCode;

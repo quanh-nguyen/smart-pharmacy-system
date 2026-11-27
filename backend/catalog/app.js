@@ -1,12 +1,12 @@
 const express = require('express');
 const cors = require('cors');
-const { errorHandler, notFound } = require('./middlewares/errorHandler');
+const { errorHandler, notFound } = require('./src/middlewares/errorHandler');
 
-const pharmaciesRoutes = require('./modules/pharmacies/pharmacies.routes');
-const pharmaciesAdminRoutes = require('./modules/pharmacies/pharmacies.admin.routes');
-const medicinesRoutes = require('./modules/medicines/medicines.routes');
-const inventoryRoutes = require('./modules/inventory/inventory.routes');
-const searchRoutes = require('./modules/search/search.routes');
+const pharmaciesRoutes = require('./src/modules/pharmacies/pharmacies.routes');
+const pharmaciesAdminRoutes = require('./src/modules/pharmacies/pharmacies.admin.routes');
+const medicinesRoutes = require('./src/modules/medicines/medicines.routes');
+const inventoryRoutes = require('./src/modules/inventory/inventory.routes');
+const searchRoutes = require('./src/modules/search/search.routes');
 
 const app = express();
 app.use(cors());

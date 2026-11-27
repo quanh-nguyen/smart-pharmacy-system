@@ -57,7 +57,7 @@
       <section class="container search-section" id="search">
         <div class="tabs">
           <button class="tab active" data-tab="normal">Tìm gần nhất</button>
-          <button class="tab" data-tab="prescription">Tìm theo đơn thuốc</button>
+          <button class="tab" data-tab="prescription">Đơn thuốc và nhà thuốc gần đây</button>
         </div>
 
         <div class="panel active" id="normal">
@@ -82,8 +82,9 @@
 
         <div class="panel" id="prescription">
           <div class="icon">Rx</div>
-          <h2>Tìm nhà thuốc để hỏi về thuốc</h2>
-          <p>Tải ảnh đơn thuốc hoặc nhập tên thuốc để chuẩn bị nội dung hỏi nhà thuốc. Bạn sẽ liên hệ trực tiếp qua điện thoại hoặc tin nhắn.</p>
+          <h2>Tìm nhà thuốc gần bạn</h2>
+          <p>Tìm theo vị trí của bạn. Bạn có thể thêm đơn thuốc để soạn nội dung hỏi nhà thuốc.</p>
+          <button class="primary find-button" id="prescriptionButton" type="button">Tìm nhà thuốc gần đây</button>
           <label class="upload">
             <input type="file" id="prescriptionFile" accept="image/*" />
             <span id="uploadText">Chụp ảnh đơn thuốc</span>
@@ -100,9 +101,8 @@
           <label class="medicine-list-label" for="medicineInput">Danh sách thuốc (có thể sửa, mỗi thuốc một dòng)</label>
           <textarea id="medicineInput" rows="4" placeholder="Ví dụ: Paracetamol 500mg&#10;Vitamin C 500mg" aria-describedby="prescriptionReviewHint"></textarea>
           <ul class="prescription-medicines" id="prescriptionMedicines" aria-label="Thuốc cần tìm"></ul>
-          <p class="filter-hint" id="prescriptionReviewHint">Kiểm tra tên thuốc và hàm lượng trước khi tìm nhà thuốc. Danh sách này chỉ dùng để soạn tin nhắn hỏi nhà thuốc, không dùng để kiểm tra tồn kho tự động.</p>
+          <p class="filter-hint" id="prescriptionReviewHint">Kiểm tra tên thuốc và hàm lượng trước khi dùng danh sách để soạn tin nhắn.</p>
           <label class="prescription-confirm"><input id="confirmPrescriptionMedicines" type="checkbox" disabled /> Tôi đã kiểm tra danh sách thuốc cần tìm.</label>
-          <button class="primary find-button" id="prescriptionButton" disabled>Tìm nhà thuốc phù hợp</button>
         </div>
 
         <p class="status" id="status" role="status" aria-live="polite"></p>
