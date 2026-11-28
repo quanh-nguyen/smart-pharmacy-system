@@ -650,8 +650,9 @@ window.Tesseract = {createWorker: async () => ({
 
     def test_document_ocr_shows_doctor_signature_and_red_stamp_separately(self):
         full_page = {"text": "ĐƠN THUỐC\n1. Paracetamol 500mg\nBác sĩ khám: Ngư Hữu", "confidence": 95}
-        footer = {"text": "PGS.TS Nguyễn Minh An", "confidence": 93}
-        self.ocr_readings = [full_page, full_page, full_page, footer]
+        footer = {"text": "PGS.TS Ngư Hữu", "confidence": 93}
+        prescriber_line = {"text": "Nguyễn Minh An", "confidence": 96}
+        self.ocr_readings = [full_page, full_page, full_page, footer, prescriber_line]
         self.page.locator('[data-tab="prescription"]').click()
         expect(self.page.locator("#prescriptionDocument")).to_be_visible()
         expect(self.page.locator("#prescriptionDoctorName")).to_have_text("Chưa có ảnh")
@@ -677,7 +678,8 @@ window.Tesseract = {createWorker: async () => ({
         expect(self.page.locator("#prescriptionSignature")).to_have_text("Có dấu hiệu chữ ký")
         expect(self.page.locator("#prescriptionRedStamp")).to_have_text("Có dấu hiệu dấu đỏ")
         expect(self.page.locator("#prescriptionMedicines li")).to_have_text(["Paracetamol 500mg"])
-        self.assertEqual(self.page.evaluate("window.prescriptionOcrPasses"), 4)
+        self.assertEqual(self.page.evaluate("window.prescriptionOcrPasses"), 5)
+        self.assertEqual(self.page.evaluate("window.prescriptionOcrOptions.at(-1).tessedit_pageseg_mode"), "7")
         self.page.locator("#removePrescriptionImage").click()
         expect(self.page.locator("#prescriptionDocument")).to_be_visible()
         expect(self.page.locator("#prescriptionDoctorName")).to_have_text("Chưa có ảnh")

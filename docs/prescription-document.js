@@ -38,6 +38,14 @@ export function findDoctorName(readings) {
   return first && first.votes !== second?.votes ? first.name : '';
 }
 
+export function readPrescriberLine(text, confidence) {
+  const labeled = findDoctorName([text]);
+  if (labeled) return labeled;
+  if (!(confidence >= 85) || text.trim().includes('\n')) return '';
+  const name = nameFromLine(text);
+  return name && name.split(' ').every(word => /^\p{Lu}/u.test(word)) ? name : '';
+}
+
 function isBlueInk(r, g, b) {
   return b > r + 17 && b > g + 10 && r < 170 && g < 185;
 }
@@ -74,8 +82,8 @@ export function inspectPrescriptionMarks(image) {
 
   const minSize = Math.max(8, Math.round(Math.min(width, height) * 0.024));
   const queue = new Int32Array(mask.length);
-  let signature = false, redStamp = false;
-  for (let i = 0; i < mask.length && !(signature && redStamp); i++) {
+  let signature = false, stampBounds = null, stampScore = 0;
+  for (let i = 0; i < mask.length; i++) {
     const color = mask[i];
     if (!color || (color !== 1 && signature)) continue;
     let left = i % width, right = left, topY = Math.floor(i / width), bottom = topY;
@@ -104,13 +112,19 @@ export function inspectPrescriptionMarks(image) {
     const density = count / (inkWidth * inkHeight);
     if (density > 0.65 || inkWidth > width * 0.55) continue;
     if (color === 1 && inkHeight >= minSize && ratio >= 0.55 && ratio <= 4.5 && density >= 0.035) {
-      redStamp = true;
-      signature ||= hasBlueStrokesNearStamp(image, { left, right, top: top + topY, bottom: top + bottom }, minSize);
+      const bounds = { left, right, top: top + topY, bottom: top + bottom };
+      const blueNearStamp = hasBlueStrokesNearStamp(image, bounds, minSize);
+      signature ||= blueNearStamp;
+      const score = count * (blueNearStamp ? 3 : 1);
+      if (score > stampScore) {
+        stampScore = score;
+        stampBounds = bounds;
+      }
     }
     const blue = color === 3;
     if (color !== 1 && inkHeight >= (blue ? Math.max(5, minSize * 0.4) : minSize) &&
         ratio >= 1.2 && inkWidth >= minSize * (blue ? 2 : 3) &&
         density >= 0.025 && density <= 0.35) signature = true;
   }
-  return { signature, redStamp };
+  return { signature, redStamp: Boolean(stampBounds), stampBounds };
 }
