@@ -7,7 +7,7 @@ const fold = value => value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, ''
 function nameFromLine(value) {
   const name = String(value || '').replace(directions, '').replace(academicTitle, '').replace(doctorLabel, '').trim();
   const words = name.split(/\s+/);
-  return words.length >= 2 && words.length <= 7 && name.length <= 80 &&
+  return words.length >= 3 && words.length <= 7 && name.length <= 80 &&
     words.every(word => /^\p{L}[\p{L}\p{M}'’-]*$/u.test(word)) && !nonName.test(fold(name))
     ? words.join(' ') : '';
 }

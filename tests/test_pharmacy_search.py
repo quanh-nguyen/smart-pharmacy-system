@@ -649,7 +649,7 @@ window.Tesseract = {createWorker: async () => ({
         })
 
     def test_document_ocr_shows_doctor_signature_and_red_stamp_separately(self):
-        full_page = {"text": "ĐƠN THUỐC\n1. Paracetamol 500mg\nBác sĩ khám\nPHÒNG KHÁM", "confidence": 95}
+        full_page = {"text": "ĐƠN THUỐC\n1. Paracetamol 500mg\nBác sĩ khám: Ngư Hữu", "confidence": 95}
         footer = {"text": "PGS.TS Nguyễn Minh An", "confidence": 93}
         self.ocr_readings = [full_page, full_page, full_page, footer]
         self.page.locator('[data-tab="prescription"]').click()

@@ -1,4 +1,4 @@
-import { findDoctorName, inspectPrescriptionMarks } from './prescription-document.js?v=document-review-3';
+import { findDoctorName, inspectPrescriptionMarks } from './prescription-document.js?v=document-review-4';
 
 // OCR runs in the browser. Only the engine/language files are downloaded; the image stays local.
 const CDN = "https://cdn.jsdelivr.net/npm/";
@@ -641,12 +641,14 @@ export async function readPrescriptionImage(file, { signal, onProgress = () => {
     const documentText = reading => reading.text || sourceLines(reading).map(line => line.text).join('\n');
     const documentReadings = readings.slice(0, variants.length).map(documentText);
     let doctorName = findDoctorName(documentReadings);
-    if (!doctorName && (marks.redStamp || /(?:b[aá]c\s+s[iĩ]|\bpgs\b)/iu.test(documentReadings.join(' ')))) {
+    if (marks.redStamp || (!doctorName && /(?:b[aá]c\s+s[iĩ]|\bpgs\b)/iu.test(documentReadings.join(' ')))) {
       operation.throwIfAborted();
       const image = images.natural;
       const top = Math.floor(image.height * 0.7);
-      canvas.width = image.width;
-      canvas.height = image.height - top;
+      // Enlarge the small printed line while bounding canvas size on phones.
+      const zoom = Math.min(1.5, 3000 / image.width);
+      canvas.width = Math.round(image.width * zoom);
+      canvas.height = Math.max(1, Math.round((image.height - top) * zoom));
       context.drawImage(image, 0, top, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
       // Drop red ink in the footer so the printed name stands out beneath the stamp.
       const footer = context.getImageData(0, 0, canvas.width, canvas.height);
@@ -657,7 +659,8 @@ export async function readPrescriptionImage(file, { signal, onProgress = () => {
       context.putImageData(footer, 0, 0);
       try {
         const footerReading = (await recognize(canvas, '11')).data;
-        doctorName = findDoctorName([...documentReadings, documentText(footerReading)]);
+        // The footer contains the prescriber field and is read at higher scale.
+        doctorName = findDoctorName([documentText(footerReading)]) || doctorName;
       } catch {
         // Keep the completed medicine reading if the optional footer pass fails.
         signal?.throwIfAborted();
