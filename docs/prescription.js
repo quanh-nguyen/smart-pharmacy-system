@@ -1,4 +1,4 @@
-import { findDoctorName, inspectPrescriptionMarks, readPrescriberLine } from './prescription-document.js?v=document-review-5';
+import { findDoctorName, inspectPrescriptionMarks, readPrescriberLine } from './prescription-document.js?v=document-review-6';
 
 // OCR runs in the browser. Only the engine/language files are downloaded; the image stays local.
 const CDN = "https://cdn.jsdelivr.net/npm/";
@@ -657,12 +657,14 @@ export async function readPrescriptionImage(file, { signal, onProgress = () => {
     if (redStamp || (!doctorName && /(?:b[aá]c\s+s[iĩ]|\bpgs\b)/iu.test(documentReadings.join(' ')))) {
       operation.throwIfAborted();
       const image = images.natural;
-      const top = Math.floor(image.height * 0.7);
+      // Background below the sheet can place its footer well above the bottom of the photo.
+      const top = Math.floor(image.height * 0.55);
+      const footerHeight = image.height - top;
       // Enlarge the small printed line while bounding canvas size on phones.
       const zoom = Math.min(1.5, 3000 / image.width);
       canvas.width = Math.round(image.width * zoom);
-      canvas.height = Math.max(1, Math.round((image.height - top) * zoom));
-      context.drawImage(image, 0, top, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
+      canvas.height = Math.max(1, Math.round(footerHeight * zoom));
+      context.drawImage(image, 0, top, image.width, footerHeight, 0, 0, canvas.width, canvas.height);
       // Drop red ink in the footer so the printed name stands out beneath the stamp.
       removeRedInk(context);
       try {

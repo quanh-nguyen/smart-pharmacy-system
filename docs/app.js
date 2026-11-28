@@ -5,7 +5,7 @@ import { demoOrigin, demoPharmacies, openPharmacyOrder, openCheckoutHistory, get
 import { apiEnabled, apiRequest, getSession, saveSession, signIn, signOut } from "./api-client.js";
 import { renderApiHistory } from "./customer-api.js";
 import { boundsContain, findPharmacyCatalog, getMapCoordinates, getSearchBounds, prefetchPharmacyCatalog, validBounds } from "./pharmacy-catalog.js";
-import { matchesMedicine, medicineLabel, parseMedicineList, readPrescriptionImage } from "./prescription.js?v=document-review-5";
+import { matchesMedicine, medicineLabel, parseMedicineList, readPrescriptionImage } from "./prescription.js?v=document-review-6";
 
 let mapResultsVersion = 0;
 let routeRequestVersion = 0;
