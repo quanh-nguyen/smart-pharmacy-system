@@ -649,7 +649,9 @@ window.Tesseract = {createWorker: async () => ({
         })
 
     def test_document_ocr_shows_doctor_signature_and_red_stamp_separately(self):
-        self.ocr_text = "ĐƠN THUỐC\n1. Paracetamol 500mg\nBác sĩ kê đơn\n(Ký và ghi rõ họ tên)\nNguyễn Minh An"
+        full_page = {"text": "ĐƠN THUỐC\n1. Paracetamol 500mg\nBác sĩ khám\nPHÒNG KHÁM", "confidence": 95}
+        footer = {"text": "PGS.TS Nguyễn Minh An", "confidence": 93}
+        self.ocr_readings = [full_page, full_page, full_page, footer]
         self.page.locator('[data-tab="prescription"]').click()
         expect(self.page.locator("#prescriptionDocument")).to_be_visible()
         expect(self.page.locator("#prescriptionDoctorName")).to_have_text("Chưa có ảnh")
@@ -658,13 +660,14 @@ window.Tesseract = {createWorker: async () => ({
             canvas.width = 400; canvas.height = 600;
             const ctx = canvas.getContext('2d');
             ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 400, 600);
-            ctx.lineWidth = 4;
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = '#8996c0';
+            ctx.beginPath(); ctx.moveTo(222, 447); ctx.lineTo(236, 436);
+            ctx.lineTo(248, 444); ctx.lineTo(259, 437); ctx.lineTo(271, 444);
+            ctx.lineTo(303, 440); ctx.stroke();
+            ctx.lineWidth = 3;
             ctx.strokeStyle = '#b5283d';
-            ctx.beginPath(); ctx.arc(290, 435, 32, 0, 2 * Math.PI); ctx.stroke();
-            ctx.strokeStyle = '#17276f';
-            ctx.beginPath(); ctx.moveTo(104, 470); ctx.lineTo(126, 425);
-            ctx.lineTo(138, 457); ctx.lineTo(163, 430); ctx.lineTo(175, 450);
-            ctx.lineTo(222, 441); ctx.stroke();
+            ctx.strokeRect(200, 441, 135, 43);
             return canvas.toDataURL().split(',')[1];
         }""")
         self.page.locator("#prescriptionFile").set_input_files({
@@ -674,6 +677,7 @@ window.Tesseract = {createWorker: async () => ({
         expect(self.page.locator("#prescriptionSignature")).to_have_text("Có dấu hiệu chữ ký")
         expect(self.page.locator("#prescriptionRedStamp")).to_have_text("Có dấu hiệu dấu đỏ")
         expect(self.page.locator("#prescriptionMedicines li")).to_have_text(["Paracetamol 500mg"])
+        self.assertEqual(self.page.evaluate("window.prescriptionOcrPasses"), 4)
         self.page.locator("#removePrescriptionImage").click()
         expect(self.page.locator("#prescriptionDocument")).to_be_visible()
         expect(self.page.locator("#prescriptionDoctorName")).to_have_text("Chưa có ảnh")

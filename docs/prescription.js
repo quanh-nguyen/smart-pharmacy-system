@@ -1,4 +1,4 @@
-import { findDoctorName, inspectPrescriptionMarks } from './prescription-document.js';
+import { findDoctorName, inspectPrescriptionMarks } from './prescription-document.js?v=document-review-3';
 
 // OCR runs in the browser. Only the engine/language files are downloaded; the image stays local.
 const CDN = "https://cdn.jsdelivr.net/npm/";
@@ -576,7 +576,7 @@ export async function readPrescriptionImage(file, { signal, onProgress = () => {
   let finished = false;
   let images;
   let pass = 0;
-  const totalPasses = 5;
+  const totalPasses = 6;
   let reportedProgress = 0;
   const progress = value => {
     reportedProgress = Math.max(reportedProgress, Math.min(1, value));
@@ -638,8 +638,33 @@ export async function readPrescriptionImage(file, { signal, onProgress = () => {
     context.drawImage(images.natural, 0, 0, canvas.width, canvas.height);
     const marks = inspectPrescriptionMarks(context.getImageData(0, 0, canvas.width, canvas.height));
     canvas.width = canvas.height = 1;
-    const doctorName = findDoctorName(readings.slice(0, variants.length).map(reading =>
-      reading.text || sourceLines(reading).map(line => line.text).join('\n')));
+    const documentText = reading => reading.text || sourceLines(reading).map(line => line.text).join('\n');
+    const documentReadings = readings.slice(0, variants.length).map(documentText);
+    let doctorName = findDoctorName(documentReadings);
+    if (!doctorName && (marks.redStamp || /(?:b[aá]c\s+s[iĩ]|\bpgs\b)/iu.test(documentReadings.join(' ')))) {
+      operation.throwIfAborted();
+      const image = images.natural;
+      const top = Math.floor(image.height * 0.7);
+      canvas.width = image.width;
+      canvas.height = image.height - top;
+      context.drawImage(image, 0, top, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
+      // Drop red ink in the footer so the printed name stands out beneath the stamp.
+      const footer = context.getImageData(0, 0, canvas.width, canvas.height);
+      for (let i = 0; i < footer.data.length; i += 4) {
+        const r = footer.data[i], g = footer.data[i + 1], b = footer.data[i + 2];
+        if (r > g + 24 && r > b + 15) footer.data.fill(255, i, i + 3);
+      }
+      context.putImageData(footer, 0, 0);
+      try {
+        const footerReading = (await recognize(canvas, '11')).data;
+        doctorName = findDoctorName([...documentReadings, documentText(footerReading)]);
+      } catch {
+        // Keep the completed medicine reading if the optional footer pass fails.
+        signal?.throwIfAborted();
+      } finally {
+        canvas.width = canvas.height = 1;
+      }
+    }
     onDocument({ doctorName, ...marks });
     progress(1);
     return selectPrescriptionReadings(readings);
