@@ -33,11 +33,6 @@ let prescriptionImageUrl = null;
 let prescriptionOcrController = null;
 let prescriptionRevision = 0;
 let prescriptionReviewItems = new Map();
-const suggestion = document.querySelector("#suggestion");
-const suggestionTitle = document.querySelector("#suggestionTitle");
-const suggestionText = document.querySelector("#suggestionText");
-const widgetTrigger = document.querySelector("#widgetTrigger");
-const symptomWidget = document.querySelector("#symptomWidget");
 const pharmacySearch = document.querySelector("#pharmacySearch");
 const pharmacySuggestions = document.querySelector("#pharmacySuggestions");
 const pharmacyList = document.querySelector("#pharmacyList");
@@ -142,29 +137,6 @@ const pharmacies = [
     link: "https://ecopharma.com.vn/",
   },
 ];
-
-const symptomSuggestions = {
-  fever: {
-    title: "Sốt nhẹ",
-    text: "Gợi ý: nghỉ ngơi, uống đủ nước và hỏi dược sĩ về thuốc hạ sốt phù hợp.",
-  },
-  runnyNose: {
-    title: "Sổ mũi",
-    text: "Gợi ý: vệ sinh mũi bằng nước muối sinh lý và giữ ấm cơ thể.",
-  },
-  cough: {
-    title: "Ho",
-    text: "Gợi ý: uống nước ấm, giữ ấm cổ và hỏi dược sĩ về thuốc giảm ho.",
-  },
-  soreThroat: {
-    title: "Đau họng",
-    text: "Gợi ý: súc miệng nước muối, uống nước ấm và dùng viên ngậm phù hợp.",
-  },
-  headache: {
-    title: "Đau đầu",
-    text: "Gợi ý: nghỉ ngơi, uống đủ nước và theo dõi thêm các triệu chứng khác.",
-  },
-};
 
 function normalizeText(value) {
   return value
@@ -271,7 +243,6 @@ function openAdminDashboard() {
   document.querySelector("footer").classList.add("hidden");
   adminLoginScreen.classList.add("hidden");
   ownerDashboard.classList.add("hidden");
-  document.querySelector(".symptom-widget").classList.add("hidden");
   authModal.classList.add("hidden");
   adminDashboard.classList.remove("hidden");
   renderAdminDashboard();
@@ -283,7 +254,6 @@ function showAdminLogin() {
   document.querySelector("footer").classList.add("hidden");
   ownerDashboard.classList.add("hidden");
   adminDashboard.classList.add("hidden");
-  document.querySelector(".symptom-widget").classList.add("hidden");
   adminLoginScreen.classList.remove("hidden");
 }
 
@@ -318,7 +288,6 @@ function openOwnerDashboard() {
   startOwnerOrderWatch(() => getOwnerData().pharmacy);
   authModal.classList.add("hidden");
   document.querySelector("main").classList.add("hidden");
-  document.querySelector(".symptom-widget").classList.add("hidden");
   ownerDashboard.classList.remove("hidden");
   renderOwnerDashboard();
   ownerDashboard.scrollIntoView({ behavior: "smooth" });
@@ -447,7 +416,6 @@ function openCustomerDashboard() {
   if (activeCustomer?.role !== "customer") return;
   document.querySelector("main").classList.add("hidden");
   document.querySelector(".hero")?.classList.add("hidden");
-  document.querySelector(".symptom-widget")?.classList.add("hidden");
   document.querySelector("footer")?.classList.add("hidden");
   ownerDashboard?.classList.add("hidden");
   adminDashboard?.classList.add("hidden");
@@ -485,7 +453,6 @@ function returnToPharmacySearch() {
   customerDashboard.classList.add("hidden");
   document.querySelector("main").classList.remove("hidden");
   document.querySelector(".hero")?.classList.remove("hidden");
-  document.querySelector(".symptom-widget")?.classList.remove("hidden");
   document.querySelector("footer")?.classList.remove("hidden");
   const restored = restorePharmacySearchState();
   window.requestAnimationFrame(() => pharmacyMap?.invalidateSize());
@@ -524,7 +491,6 @@ addListener(document.querySelector("#ownerLogout"), "click", () => {
   stopOwnerOrderWatch();
   ownerDashboard.classList.add("hidden");
   document.querySelector("main").classList.remove("hidden");
-  document.querySelector(".symptom-widget").classList.remove("hidden");
   activeOwnerEmail = "";
 });
 
@@ -1043,33 +1009,6 @@ addListener(medicineInput, "input", () => {
 });
 addListener(confirmPrescriptionMedicines, "change", updatePrescriptionControls);
 
-document.querySelectorAll(".symptom-list button").forEach((button) => {
-  addListener(button, "click", () => {
-    document.querySelectorAll(".symptom-list button").forEach((item) => item.classList.remove("active"));
-    button.classList.add("active");
-    const selected = symptomSuggestions[button.dataset.symptom];
-    suggestionTitle.textContent = selected.title;
-    suggestionText.textContent = selected.text;
-    suggestion.classList.remove("hidden");
-  });
-});
-
-function syncSymptomWidgetVisibility() {
-  const isOpen = !symptomWidget.classList.contains("hidden");
-  document.body.classList.toggle("symptom-widget-open", isOpen);
-}
-
-addListener(widgetTrigger, "click", () => {
-  symptomWidget.classList.toggle("hidden");
-  syncSymptomWidgetVisibility();
-});
-addListener(document.querySelector("#closeWidget"), "click", () => {
-  symptomWidget.classList.add("hidden");
-  syncSymptomWidgetVisibility();
-});
-syncSymptomWidgetVisibility();
-
-
 let pharmacySearchBusy = false;
 let lastPharmacySearch = null;
 const SEARCH_REQUEST_TIMEOUT_MS = 15000;
@@ -1115,7 +1054,7 @@ function savePharmacySearchCache() {
 
 function setPharmacySearchBusy(busy) {
   pharmacySearchBusy = busy;
-  document.querySelectorAll(".find-button, #suggestionButton, #addressSearchButton, #searchRadius, #pharmacySearch, #loadOrderDemo, [data-pharmacy-search-action]").forEach((control) => {
+  document.querySelectorAll(".find-button, #addressSearchButton, #searchRadius, #pharmacySearch, #loadOrderDemo, [data-pharmacy-search-action]").forEach((control) => {
     control.disabled = busy;
   });
   if (!busy && displayedMapResults?.items.some(item => item.isDemo)) document.querySelector("#searchRadius").disabled = true;
@@ -1180,7 +1119,6 @@ async function findPharmacies(mode = "normal", knownOrigin = null, nameQuery = "
 
     // Hiện bản đồ và vị trí trước khi chờ máy chủ dữ liệu nhà thuốc.
     results.classList.remove("hidden");
-    symptomWidget.classList.add("hidden");
     initializePharmacyMap(origin.lat, origin.lon, 14);
     renderMapPharmacies([], mapMode, origin);
     showPharmacyListState("loading", `Đang tìm nhà thuốc trong phạm vi ${formatRadius(radius)} quanh vị trí của bạn…`);
@@ -1232,12 +1170,6 @@ addListener(
   () => findPharmacies("normal")
 );
 addListener(prescriptionButton, "click", () => findPrescriptionPharmacies());
-addListener(
-  document.querySelector("#suggestionButton"),
-  "click",
-  () => findPharmacies("symptom")
-);
-
 if (isAdminRoute) showAdminLogin();
 
 const addressInput = document.querySelector("#addressInput");
@@ -1391,7 +1323,6 @@ function restorePharmacySearchState() {
     const radius = document.querySelector("#searchRadius");
     if (radius && [...radius.options].some(option => option.value === String(state.radius))) radius.value = String(state.radius);
     results.classList.remove("hidden");
-    symptomWidget?.classList.add("hidden");
     const title = document.querySelector(".results-title h2");
     if (title) title.textContent = state.title || "Nhà thuốc quanh địa chỉ đã chọn";
     statusText.textContent = state.status || "Đã khôi phục kết quả tìm kiếm trước đó.";
@@ -2274,7 +2205,6 @@ addListener(document.querySelector("#loadOrderDemo"), "click", () => {
   resultNote.textContent = "3 nhà thuốc mẫu · khoảng cách mô phỏng";
   statusText.textContent = "Đã tải dữ liệu demo. Bấm Đặt hàng → Điền mẫu → Kiểm tra đơn hàng → Xác nhận đặt hàng để thử.";
   results.classList.remove("hidden");
-  symptomWidget.classList.add("hidden");
   results.scrollIntoView({ behavior: "smooth", block: "start" });
 });
 
