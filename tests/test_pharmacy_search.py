@@ -651,6 +651,8 @@ window.Tesseract = {createWorker: async () => ({
     def test_document_ocr_shows_doctor_signature_and_red_stamp_separately(self):
         self.ocr_text = "ĐƠN THUỐC\n1. Paracetamol 500mg\nBác sĩ kê đơn\n(Ký và ghi rõ họ tên)\nNguyễn Minh An"
         self.page.locator('[data-tab="prescription"]').click()
+        expect(self.page.locator("#prescriptionDocument")).to_be_visible()
+        expect(self.page.locator("#prescriptionDoctorName")).to_have_text("Chưa có ảnh")
         image = self.page.evaluate("""() => {
             const canvas = document.createElement('canvas');
             canvas.width = 400; canvas.height = 600;
@@ -673,7 +675,10 @@ window.Tesseract = {createWorker: async () => ({
         expect(self.page.locator("#prescriptionRedStamp")).to_have_text("Có dấu hiệu dấu đỏ")
         expect(self.page.locator("#prescriptionMedicines li")).to_have_text(["Paracetamol 500mg"])
         self.page.locator("#removePrescriptionImage").click()
-        expect(self.page.locator("#prescriptionDocument")).to_be_hidden()
+        expect(self.page.locator("#prescriptionDocument")).to_be_visible()
+        expect(self.page.locator("#prescriptionDoctorName")).to_have_text("Chưa có ảnh")
+        expect(self.page.locator("#prescriptionSignature")).to_have_text("Chưa có ảnh")
+        expect(self.page.locator("#prescriptionRedStamp")).to_have_text("Chưa có ảnh")
         expect(self.page.locator(".symptom-widget")).to_have_count(0)
 
     def seed_inventory(self):

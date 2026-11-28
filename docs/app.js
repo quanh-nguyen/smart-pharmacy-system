@@ -5,7 +5,7 @@ import { demoOrigin, demoPharmacies, openPharmacyOrder, openCheckoutHistory, get
 import { apiEnabled, apiRequest, getSession, saveSession, signIn, signOut } from "./api-client.js";
 import { renderApiHistory } from "./customer-api.js";
 import { boundsContain, findPharmacyCatalog, getMapCoordinates, getSearchBounds, prefetchPharmacyCatalog, validBounds } from "./pharmacy-catalog.js";
-import { matchesMedicine, medicineLabel, parseMedicineList, readPrescriptionImage } from "./prescription.js";
+import { matchesMedicine, medicineLabel, parseMedicineList, readPrescriptionImage } from "./prescription.js?v=document-review-2";
 
 let mapResultsVersion = 0;
 let routeRequestVersion = 0;
@@ -907,7 +907,7 @@ function invalidatePrescriptionResults(clearReview = true) {
 }
 
 function clearPrescriptionImage() {
-  prescriptionDocument.hidden = true;
+  setPrescriptionDocumentFields("Chưa có ảnh");
   prescriptionOcrController?.abort();
   prescriptionOcrController = null;
   if (prescriptionImageUrl) URL.revokeObjectURL(prescriptionImageUrl);
@@ -928,20 +928,22 @@ function clearPrescriptionImage() {
   updatePrescriptionControls();
 }
 
-const prescriptionDocument = document.querySelector('#prescriptionDocument');
+const prescriptionDoctorName = document.querySelector('#prescriptionDoctorName');
+const prescriptionSignature = document.querySelector('#prescriptionSignature');
+const prescriptionRedStamp = document.querySelector('#prescriptionRedStamp');
 
-function showPrescriptionDocument({ doctorName, signature, redStamp }) {
-  document.querySelector('#prescriptionDoctorName').textContent = doctorName || 'Chưa đọc rõ';
-  document.querySelector('#prescriptionSignature').textContent = signature ? 'Có dấu hiệu chữ ký' : 'Chưa nhận diện được';
-  document.querySelector('#prescriptionRedStamp').textContent = redStamp ? 'Có dấu hiệu dấu đỏ' : 'Chưa nhận diện được';
-  prescriptionDocument.hidden = false;
+function setPrescriptionDocumentFields(name, signature = name, redStamp = name) {
+  if (!prescriptionDoctorName || !prescriptionSignature || !prescriptionRedStamp) return;
+  prescriptionDoctorName.textContent = name;
+  prescriptionSignature.textContent = signature;
+  prescriptionRedStamp.textContent = redStamp;
 }
 
 async function recognizePrescription(file) {
   prescriptionOcrController?.abort();
   const controller = new AbortController();
   prescriptionOcrController = controller;
-  prescriptionDocument.hidden = true;
+  setPrescriptionDocumentFields("Đang đọc ảnh…");
   medicineInput.value = "";
   prescriptionRawText.value = '';
   prescriptionRawDetails.hidden = true;
@@ -955,8 +957,13 @@ async function recognizePrescription(file) {
       onProgress: progress => {
         if (prescriptionOcrController === controller) setPrescriptionStatus(`Đang đọc đơn thuốc… ${Math.round(progress * 100)}%`, "reading");
       },
-      onDocument: documentInfo => {
-        if (prescriptionOcrController === controller) showPrescriptionDocument(documentInfo);
+      onDocument: ({ doctorName, signature, redStamp }) => {
+        if (prescriptionOcrController !== controller) return;
+        setPrescriptionDocumentFields(
+          doctorName || "Chưa đọc rõ",
+          signature ? "Có dấu hiệu chữ ký" : "Chưa nhận diện được",
+          redStamp ? "Có dấu hiệu dấu đỏ" : "Chưa nhận diện được",
+        );
       },
       onText: text => {
         if (prescriptionOcrController !== controller) return;
@@ -975,6 +982,7 @@ async function recognizePrescription(file) {
       : "Chưa lọc được tên thuốc rõ ràng. Hãy đối chiếu ảnh, xem văn bản đầy đủ hoặc nhập tên thuốc bên dưới.", medicines.length ? "ready" : "error");
   } catch (error) {
     if (prescriptionOcrController !== controller) return;
+    setPrescriptionDocumentFields("Chưa đọc được ảnh");
     setPrescriptionStatus(error.name === "TimeoutError"
       ? "Đọc ảnh quá lâu. Hãy thử lại với ảnh rõ hơn hoặc nhập tên thuốc."
       : "Không đọc được ảnh đơn thuốc. Hãy thử lại hoặc nhập tên thuốc bên dưới.", "error");

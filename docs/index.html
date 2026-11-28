@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <link rel="stylesheet" href="./style.css" />
+    <link rel="stylesheet" href="./style.css?v=document-review-2" />
     <link rel="stylesheet" href="./search-enhancements.css" />
     <link rel="stylesheet" href="./checkout.css" />
     <link rel="stylesheet" href="./api-workspace.css" />
@@ -96,12 +96,12 @@
             <button class="secondary-button hidden" id="retryPrescriptionOcr" type="button">Đọc lại ảnh</button>
           </div>
           <p class="prescription-status" id="prescriptionOcrStatus" role="status" aria-live="polite"></p>
-          <section id="prescriptionDocument" class="prescription-document" aria-labelledby="prescriptionDocumentTitle" hidden>
+          <section id="prescriptionDocument" class="prescription-document" aria-labelledby="prescriptionDocumentTitle" aria-live="polite">
             <h3 id="prescriptionDocumentTitle">Thông tin trên đơn thuốc</h3>
             <dl>
-              <dt>Tên bác sĩ</dt><dd id="prescriptionDoctorName"></dd>
-              <dt>Chữ ký</dt><dd id="prescriptionSignature"></dd>
-              <dt>Dấu đỏ</dt><dd id="prescriptionRedStamp"></dd>
+              <dt>Tên bác sĩ</dt><dd id="prescriptionDoctorName">Chưa có ảnh</dd>
+              <dt>Chữ ký</dt><dd id="prescriptionSignature">Chưa có ảnh</dd>
+              <dt>Dấu đỏ</dt><dd id="prescriptionRedStamp">Chưa có ảnh</dd>
             </dl>
             <p>Đối chiếu kết quả với ảnh gốc. Dấu hiệu nhận diện từ ảnh cần được kiểm tra trực tiếp.</p>
           </section>
@@ -422,6 +422,6 @@
     <script src="./runtime-config.js"></script>
     <script src="./test-accounts.js"></script>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script type="module" src="./app.js"></script>
+    <script type="module" src="./app.js?v=document-review-2"></script>
   </body>
 </html>
