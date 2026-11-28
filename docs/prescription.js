@@ -1,3 +1,5 @@
+import { findDoctorName, inspectPrescriptionMarks } from './prescription-document.js';
+
 // OCR runs in the browser. Only the engine/language files are downloaded; the image stays local.
 const CDN = "https://cdn.jsdelivr.net/npm/";
 let libraryPromise;
@@ -567,7 +569,7 @@ function abortable(promise, signal) {
   });
 }
 
-export async function readPrescriptionImage(file, { signal, onProgress = () => {}, onText = () => {} }) {
+export async function readPrescriptionImage(file, { signal, onProgress = () => {}, onText = () => {}, onDocument = () => {} }) {
   const timeoutSignal = AbortSignal.timeout(90000);
   const operation = AbortSignal.any([...(signal ? [signal] : []), timeoutSignal]);
   let worker;
@@ -628,6 +630,17 @@ export async function readPrescriptionImage(file, { signal, onProgress = () => {
         pass++;
       }
     }
+    const canvas = document.createElement('canvas');
+    const scale = Math.min(1, 800 / Math.max(images.natural.width, images.natural.height));
+    canvas.width = Math.max(1, Math.round(images.natural.width * scale));
+    canvas.height = Math.max(1, Math.round(images.natural.height * scale));
+    const context = canvas.getContext('2d');
+    context.drawImage(images.natural, 0, 0, canvas.width, canvas.height);
+    const marks = inspectPrescriptionMarks(context.getImageData(0, 0, canvas.width, canvas.height));
+    canvas.width = canvas.height = 1;
+    const doctorName = findDoctorName(readings.slice(0, variants.length).map(reading =>
+      reading.text || sourceLines(reading).map(line => line.text).join('\n')));
+    onDocument({ doctorName, ...marks });
     progress(1);
     return selectPrescriptionReadings(readings);
   } finally {

@@ -907,6 +907,7 @@ function invalidatePrescriptionResults(clearReview = true) {
 }
 
 function clearPrescriptionImage() {
+  prescriptionDocument.hidden = true;
   prescriptionOcrController?.abort();
   prescriptionOcrController = null;
   if (prescriptionImageUrl) URL.revokeObjectURL(prescriptionImageUrl);
@@ -927,10 +928,20 @@ function clearPrescriptionImage() {
   updatePrescriptionControls();
 }
 
+const prescriptionDocument = document.querySelector('#prescriptionDocument');
+
+function showPrescriptionDocument({ doctorName, signature, redStamp }) {
+  document.querySelector('#prescriptionDoctorName').textContent = doctorName || 'Chưa đọc rõ';
+  document.querySelector('#prescriptionSignature').textContent = signature ? 'Có dấu hiệu chữ ký' : 'Chưa nhận diện được';
+  document.querySelector('#prescriptionRedStamp').textContent = redStamp ? 'Có dấu hiệu dấu đỏ' : 'Chưa nhận diện được';
+  prescriptionDocument.hidden = false;
+}
+
 async function recognizePrescription(file) {
   prescriptionOcrController?.abort();
   const controller = new AbortController();
   prescriptionOcrController = controller;
+  prescriptionDocument.hidden = true;
   medicineInput.value = "";
   prescriptionRawText.value = '';
   prescriptionRawDetails.hidden = true;
@@ -942,7 +953,10 @@ async function recognizePrescription(file) {
     const medicines = await readPrescriptionImage(file, {
       signal: controller.signal,
       onProgress: progress => {
-        if (prescriptionOcrController === controller) setPrescriptionStatus(`Đang đọc tên thuốc… ${Math.round(progress * 100)}%`, "reading");
+        if (prescriptionOcrController === controller) setPrescriptionStatus(`Đang đọc đơn thuốc… ${Math.round(progress * 100)}%`, "reading");
+      },
+      onDocument: documentInfo => {
+        if (prescriptionOcrController === controller) showPrescriptionDocument(documentInfo);
       },
       onText: text => {
         if (prescriptionOcrController !== controller) return;

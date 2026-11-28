@@ -648,6 +648,34 @@ window.Tesseract = {createWorker: async () => ({
             "buffer": base64.b64decode(image),
         })
 
+    def test_document_ocr_shows_doctor_signature_and_red_stamp_separately(self):
+        self.ocr_text = "ĐƠN THUỐC\n1. Paracetamol 500mg\nBác sĩ kê đơn\n(Ký và ghi rõ họ tên)\nNguyễn Minh An"
+        self.page.locator('[data-tab="prescription"]').click()
+        image = self.page.evaluate("""() => {
+            const canvas = document.createElement('canvas');
+            canvas.width = 400; canvas.height = 600;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 400, 600);
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = '#b5283d';
+            ctx.beginPath(); ctx.arc(290, 435, 32, 0, 2 * Math.PI); ctx.stroke();
+            ctx.strokeStyle = '#17276f';
+            ctx.beginPath(); ctx.moveTo(104, 470); ctx.lineTo(126, 425);
+            ctx.lineTo(138, 457); ctx.lineTo(163, 430); ctx.lineTo(175, 450);
+            ctx.lineTo(222, 441); ctx.stroke();
+            return canvas.toDataURL().split(',')[1];
+        }""")
+        self.page.locator("#prescriptionFile").set_input_files({
+            "name": "document.png", "mimeType": "image/png", "buffer": base64.b64decode(image),
+        })
+        expect(self.page.locator("#prescriptionDoctorName")).to_have_text("Nguyễn Minh An")
+        expect(self.page.locator("#prescriptionSignature")).to_have_text("Có dấu hiệu chữ ký")
+        expect(self.page.locator("#prescriptionRedStamp")).to_have_text("Có dấu hiệu dấu đỏ")
+        expect(self.page.locator("#prescriptionMedicines li")).to_have_text(["Paracetamol 500mg"])
+        self.page.locator("#removePrescriptionImage").click()
+        expect(self.page.locator("#prescriptionDocument")).to_be_hidden()
+        expect(self.page.locator(".symptom-widget")).to_have_count(0)
+
     def seed_inventory(self):
         self.page.evaluate("""() => {
             const medicines = [{name:'Paracetamol 500mg', quantity:10}, {name:'Vitamin C 500mg', quantity:10}];

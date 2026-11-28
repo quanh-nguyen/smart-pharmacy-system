@@ -96,6 +96,15 @@
             <button class="secondary-button hidden" id="retryPrescriptionOcr" type="button">Đọc lại ảnh</button>
           </div>
           <p class="prescription-status" id="prescriptionOcrStatus" role="status" aria-live="polite"></p>
+          <section id="prescriptionDocument" class="prescription-document" aria-labelledby="prescriptionDocumentTitle" hidden>
+            <h3 id="prescriptionDocumentTitle">Thông tin trên đơn thuốc</h3>
+            <dl>
+              <dt>Tên bác sĩ</dt><dd id="prescriptionDoctorName"></dd>
+              <dt>Chữ ký</dt><dd id="prescriptionSignature"></dd>
+              <dt>Dấu đỏ</dt><dd id="prescriptionRedStamp"></dd>
+            </dl>
+            <p>Đối chiếu kết quả với ảnh gốc. Dấu hiệu nhận diện từ ảnh cần được kiểm tra trực tiếp.</p>
+          </section>
           <details class="prescription-raw" id="prescriptionRawDetails" hidden><summary>Xem văn bản đầy đủ từ ảnh</summary><label for="prescriptionRawText">Nội dung chưa lọc để đối chiếu khi cần</label><textarea id="prescriptionRawText" rows="9" readonly spellcheck="false"></textarea></details>
           <div class="divider"><span>hoặc nhập tay</span></div>
           <label class="medicine-list-label" for="medicineInput">Danh sách thuốc (có thể sửa, mỗi thuốc một dòng)</label>
