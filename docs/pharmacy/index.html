@@ -41,7 +41,7 @@
       <div class="sidebar-label">QUẢN LÝ CỬA HÀNG</div>
       <nav class="side-nav" aria-label="Điều hướng quản lý">
         <button type="button" class="nav-item active" data-view="profile" aria-current="page"><span class="nav-icon" aria-hidden="true">⌂</span>Thông tin nhà thuốc</button>
-        <button type="button" class="nav-item" data-view="history"><span class="nav-icon" aria-hidden="true">▤</span>Lịch sử bán thuốc</button>
+        <button type="button" class="nav-item" data-view="history"><span class="nav-icon" aria-hidden="true">▤</span>Lịch sử đơn hàng</button>
         <button type="button" class="nav-item" data-view="inbox"><span class="nav-icon" aria-hidden="true">✉</span>Hộp thư nhà thuốc</button>
         <button type="button" class="nav-item" id="createDemoOrderButton" aria-haspopup="dialog">
           <span class="nav-icon" aria-hidden="true">＋</span>Tạo đơn hàng
@@ -75,7 +75,9 @@
       </section>
       <section class="view" id="view-history">
         <div class="content-card profile-card">
-          <p>Đơn demo đã giao thành công được lưu trên trình duyệt này.</p>
+          <h2>Đơn đã tạo và hóa đơn</h2>
+          <div id="manualOrderHistory" aria-live="polite"></div>
+          <h2>Đơn đã hoàn tất</h2>
           <div id="salesHistory" aria-live="polite"></div>
         </div>
       </section>
@@ -89,7 +91,7 @@
   </div>
   <dialog id="createDemoOrderDialog" class="create-order-dialog" aria-labelledby="createDemoOrderTitle">
     <h2 id="createDemoOrderTitle">Tạo đơn hàng</h2>
-    <p>Đơn demo được lưu trên trình duyệt này.</p>
+    <p id="createDemoOrderHint">Đơn demo được lưu trên trình duyệt sau khi bạn xác nhận.</p>
     <form id="createDemoOrderForm" class="form-grid">
       <div class="field full"><label for="demoOrderCustomer">Tên khách hàng (tùy chọn)</label><input id="demoOrderCustomer" name="customer" maxlength="100" autocomplete="off"></div>
       <div class="full create-order-items" id="demoOrderItems"></div>
@@ -98,9 +100,21 @@
       <p class="full" id="demoOrderResult" role="status"></p>
       <div class="full create-order-actions">
         <button type="button" class="button button-ghost" id="closeDemoOrderButton">Đóng</button>
-        <button type="submit" class="button button-primary">Lưu đơn demo</button>
+        <button type="submit" class="button button-primary">Kiểm tra đơn hàng</button>
       </div>
     </form>
+    <div id="reviewDemoOrder" hidden>
+      <div id="reviewDemoOrderContent"></div>
+      <p id="reviewDemoOrderStatus" role="status"></p>
+      <div class="create-order-actions">
+        <button type="button" class="button button-ghost" id="editDemoOrderButton">Quay lại chỉnh sửa</button>
+        <button type="button" class="button button-primary" id="confirmDemoOrderButton">Xác nhận đơn hàng</button>
+      </div>
+    </div>
+    <div id="viewDemoInvoice" hidden>
+      <div id="demoSavedInvoiceContent"></div>
+      <div class="create-order-actions"><button type="button" class="button button-ghost" id="closeSavedInvoiceButton">Đóng</button></div>
+    </div>
   </dialog>
   <template id="demoOrderItemTemplate">
     <fieldset class="form-grid create-order-item">

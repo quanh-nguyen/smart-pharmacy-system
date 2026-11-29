@@ -8,7 +8,11 @@ import { renderSalesHistory } from './sales-history.js';
   'use strict';
   const KEYS={accounts:'smartPharmacyOwnerAccounts_v1',session:'smartPharmacyOwnerSession_v1',profile:'smartPharmacyPharmacyProfile_v1',submissions:'sp_pharmacy_submissions_v1'};
   const $=s=>document.querySelector(s), read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||'null')??d}catch{return d}}, write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
-  installDemoOrderDialog(() => read(KEYS.session, null)?.email);
+  const refreshManualOrderHistory = installDemoOrderDialog({
+    getOwnerEmail: () => read(KEYS.session, null)?.email,
+    getPharmacy: readOwnerProfile,
+    onConfirmed: () => $('[data-view="history"]').click(),
+  });
   const authGate=$('#authGate'),appShell=$('#appShell'),authForm=$('#ownerAuthForm');let authMode='login',map=null,marker=null,photo='',existingCatalog=[],selectedExisting=null;
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   function message(t,error=false){$('#authMessage').textContent=t;$('#authMessage').classList.toggle('error',error)}
@@ -35,13 +39,14 @@ import { renderSalesHistory } from './sales-history.js';
   $('#profilePhoto').addEventListener('change',e=>{const f=e.target.files?.[0];if(!f)return;if(!f.type.startsWith('image/')){e.target.value='';$('#profileStatus').textContent='Vui lòng chọn tệp ảnh.';return}if(f.size>2*1024*1024){e.target.value='';$('#profileStatus').textContent='Ảnh tối đa 2 MB.';return}const r=new FileReader();r.onload=()=>{photo=String(r.result);$('#profilePhotoPreview').src=photo;$('#profilePhotoPreview').style.display='block'};r.readAsDataURL(f)});
   $('#profileForm').addEventListener('submit',e=>{e.preventDefault();const previous=readOwnerProfile(),session=read(KEYS.session,{}),linked=selectedExisting||$('#existingPharmacyMatch')?.value||'',p={...previous,name:$('#profileName').value.trim(),address:$('#profileAddress').value.trim(),phone:$('#profilePhone').value.trim(),hours:$('#profileHours').value.trim(),description:$('#profileDescription').value.trim(),lat:$('#profileLat').value,lng:$('#profileLng').value,photo,ownerEmail:session.email||'',linkedOsmId:linked||null,status:linked?'linked-existing':'pending',verification:linked?'Đã liên kết nhà thuốc đã có trên bản đồ':'Chờ Admin duyệt bổ sung',submittedAt:Date.now()};if(!p.name||!p.address||!p.phone)return $('#profileStatus').textContent='Vui lòng nhập tên, địa chỉ và số điện thoại.';if(!p.lat||!p.lng)return $('#profileStatus').textContent='Hãy bấm chọn vị trí nhà thuốc trên bản đồ.';if(!linked&&!p.photo)return $('#profileStatus').textContent='Vui lòng tải ảnh mặt tiền hoặc bảng hiệu nhà thuốc cho hồ sơ nhà thuốc mới.';p.id=previous.id||`DEMO-${Date.now()}`;const list=read(KEYS.submissions,[]),i=list.findIndex(x=>x.id===p.id);if(i>=0)list[i]=p;else list.push(p);if(!write(KEYS.profile,p)||!write(KEYS.submissions,list))return $('#profileStatus').textContent='Không thể lưu hồ sơ. Bộ nhớ trình duyệt có thể đã đầy.';$('#profileStatus').textContent=linked?'Đã liên kết với nhà thuốc có sẵn trên bản đồ trong bản DEMO. Không cần gửi duyệt bổ sung; thông tin liên hệ được cập nhật trên trình duyệt này.':'Đã gửi hồ sơ nhà thuốc mới kèm vị trí và ảnh. Hồ sơ đang chờ Admin duyệt.'});
   function refreshSalesHistory() {
+    refreshManualOrderHistory();
     renderSalesHistory($('#salesHistory'), getCompletedMedicineSales(readOwnerProfile()));
   }
 
   let demoInboxMounted = false;
   const viewTitles = {
     profile: 'Thông tin nhà thuốc',
-    history: 'Lịch sử bán thuốc',
+    history: 'Lịch sử đơn hàng',
     inbox: 'Hộp thư nhà thuốc',
   };
 
