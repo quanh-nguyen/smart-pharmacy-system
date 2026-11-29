@@ -35,3 +35,12 @@
 .sales-history li:last-child { border-bottom: 0; }
 .sales-history li > strong:last-child { margin-inline-start: auto; }
 .sales-history-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
+.create-order-dialog { width: min(440px, calc(100% - 24px)); max-height: calc(100dvh - 24px); padding: 20px; border: 1px solid #e3e9f1; border-radius: 14px; color: #172b46; }
+.create-order-dialog::backdrop { background: #172b4680; }
+.create-order-dialog h2 { margin: 0; font-size: 1.25rem; }
+.create-order-dialog > p { margin: 8px 0 16px; }
+.create-order-dialog output { margin-inline-start: 8px; font-weight: 700; }
+.create-order-dialog [role="status"] { margin: 0; overflow-wrap: anywhere; }
+.create-order-dialog [role="status"]:empty { display: none; }
+.create-order-actions { display: flex; justify-content: flex-end; gap: 8px; }

@@ -1,3 +1,4 @@
+import { installDemoOrderDialog } from './demo-order-dialog.js';
 import { mountMessaging } from '../messaging.js';
 import { demoRequest } from '../messaging-demo/demo-data.js';
 import { getCompletedMedicineSales } from '../medicine-order.js';
@@ -7,6 +8,7 @@ import { renderSalesHistory } from './sales-history.js';
   'use strict';
   const KEYS={accounts:'smartPharmacyOwnerAccounts_v1',session:'smartPharmacyOwnerSession_v1',profile:'smartPharmacyPharmacyProfile_v1',submissions:'sp_pharmacy_submissions_v1'};
   const $=s=>document.querySelector(s), read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||'null')??d}catch{return d}}, write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
+  installDemoOrderDialog(() => read(KEYS.session, null)?.email);
   const authGate=$('#authGate'),appShell=$('#appShell'),authForm=$('#ownerAuthForm');let authMode='login',map=null,marker=null,photo='',existingCatalog=[],selectedExisting=null;
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   function message(t,error=false){$('#authMessage').textContent=t;$('#authMessage').classList.toggle('error',error)}
