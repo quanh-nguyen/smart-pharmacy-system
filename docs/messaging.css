@@ -26,12 +26,14 @@
 .pm-thread { padding: 12px; min-width: 0; }
 .pm-thread h3 { margin: 0 0 10px; font-size: 1rem; }
 .pm-messages { display: flex; flex-direction: column; gap: 9px; height: 260px; overflow: auto; margin: 8px 0 12px; }
-.pm-message { align-self: flex-start; max-width: 85%; padding: 8px 11px; border-radius: 10px; background: #edf2f8; overflow-wrap: anywhere; white-space: pre-wrap; }
+.pm-message { align-self: flex-start; max-width: 85%; padding: 8px 11px; border-radius: 10px; background: #edf2f8; overflow-wrap: anywhere; }
+.pm-message span { display: block; white-space: pre-wrap; }
 .pm-message.pm-own { align-self: flex-end; background: #dcecff; }
 .pm-message time { display: block; margin-top: 4px; color: #576a83; font-size: .7rem; }
 .pharmacy-messaging [hidden] { display: none !important; }
 .pm-dialog { width: min(850px, calc(100% - 24px)); max-height: calc(100dvh - 24px); border: 0; border-radius: 14px; padding: 18px; }
 .pm-dialog::backdrop { background: #172b4680; }
+.pm-dialog > form > button { padding: 6px 12px; border: 1px solid #c8d6e5; border-radius: 7px; background: #f5f8fd; color: #225cb7; cursor: pointer; }
 .pm-dialog > form { display: flex; justify-content: flex-end; margin-bottom: 6px; }
 @media (max-width: 550px) {
   .pm-layout { grid-template-columns: 1fr; }
