@@ -5,7 +5,7 @@ import { demoOrigin, demoPharmacies, openPharmacyOrder, openCheckoutHistory, get
 import { apiEnabled, apiRequest, getSession, saveSession, signIn, signOut } from "./api-client.js";
 import { renderApiHistory } from "./customer-api.js";
 import { boundsContain, findPharmacyCatalog, getMapCoordinates, getSearchBounds, prefetchPharmacyCatalog, validBounds } from "./pharmacy-catalog.js";
-import { matchesMedicine, medicineLabel, parseMedicineList, readPrescriptionImage } from "./prescription.js?v=national-prescription-2";
+import { findElectronicPrescriptionCodes, matchesMedicine, medicineLabel, parseMedicineList, readPrescriptionImage } from "./prescription.js?v=national-prescription-3";
 
 let mapResultsVersion = 0;
 let routeRequestVersion = 0;
@@ -906,7 +906,16 @@ function invalidatePrescriptionResults(clearReview = true) {
   confirmPrescriptionMedicines.checked = false;
 }
 
+const prescriptionComparisonStatus = document.querySelector("#prescriptionComparisonStatus");
+
+function setPrescriptionComparisonStatus(message = "") {
+  if (!prescriptionComparisonStatus) return;
+  prescriptionComparisonStatus.textContent = message;
+  prescriptionComparisonStatus.hidden = !message;
+}
+
 function clearPrescriptionImage() {
+  setPrescriptionComparisonStatus();
   prescriptionOcrController?.abort();
   prescriptionOcrController = null;
   if (prescriptionImageUrl) URL.revokeObjectURL(prescriptionImageUrl);
@@ -928,6 +937,7 @@ function clearPrescriptionImage() {
 }
 
 async function recognizePrescription(file) {
+  setPrescriptionComparisonStatus();
   prescriptionOcrController?.abort();
   const controller = new AbortController();
   prescriptionOcrController = controller;
@@ -951,6 +961,12 @@ async function recognizePrescription(file) {
       },
     });
     if (prescriptionOcrController !== controller) return;
+    const codes = findElectronicPrescriptionCodes(prescriptionRawText.value);
+    setPrescriptionComparisonStatus(codes.length === 0
+      ? "Không tìm thấy mã đơn thuốc điện tử trong ảnh."
+      : codes.length === 1
+        ? "Đã đọc được mã đơn thuốc điện tử. Nhà thuốc đã được duyệt có thể đối chiếu mã trong khu vực chủ nhà thuốc."
+        : "Đọc được nhiều mã đơn thuốc điện tử. Hãy kiểm tra mã trên ảnh gốc trước khi đối chiếu.");
     medicineInput.value = medicines.map(medicineLabel).join("\n");
     prescriptionReviewItems = new Map(medicines.map(item => [medicineLabel(item), item]));
     const uncertain = medicines.filter(item => item.needsReview).length;
@@ -961,6 +977,7 @@ async function recognizePrescription(file) {
       : "Chưa lọc được tên thuốc rõ ràng. Hãy đối chiếu ảnh, xem văn bản đầy đủ hoặc nhập tên thuốc bên dưới.", medicines.length ? "ready" : "error");
   } catch (error) {
     if (prescriptionOcrController !== controller) return;
+    setPrescriptionComparisonStatus("Chưa kiểm tra được mã đơn thuốc điện tử vì không đọc xong ảnh.");
     setPrescriptionStatus(error.name === "TimeoutError"
       ? "Đọc ảnh quá lâu. Hãy thử lại với ảnh rõ hơn hoặc nhập tên thuốc."
       : "Không đọc được ảnh đơn thuốc. Hãy thử lại hoặc nhập tên thuốc bên dưới.", "error");

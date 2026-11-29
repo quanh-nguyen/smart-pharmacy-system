@@ -648,12 +648,21 @@ window.Tesseract = {createWorker: async () => ({
             "buffer": base64.b64decode(image),
         })
 
-    def test_prescription_panel_describes_in_app_national_comparison(self):
+    def test_prescription_panel_reports_missing_code_after_reading_image(self):
         self.page.locator('[data-tab="prescription"]').click()
-        panel = self.page.locator("#prescription")
-        expect(panel.get_by_role("heading", name="Đối chiếu đơn thuốc theo mã")).to_be_visible()
-        expect(panel.locator('a[href*="donthuocquocgia.vn"]')).to_have_count(0)
-        expect(panel.locator("#prescriptionDoctorName")).to_have_count(0)
+        result = self.page.locator("#prescriptionComparisonStatus")
+        expect(result).to_be_hidden()
+        self.upload_prescription()
+        expect(result).to_have_text("Không tìm thấy mã đơn thuốc điện tử trong ảnh.")
+        self.page.locator("#removePrescriptionImage").click()
+        expect(result).to_be_hidden()
+
+    def test_prescription_panel_distinguishes_readable_code_from_national_lookup(self):
+        self.ocr_text = "ĐƠN THUỐC\nMã đơn: 12345abc1234 – C\n1. Paracetamol 500mg"
+        self.upload_prescription()
+        expect(self.page.locator("#prescriptionComparisonStatus")).to_contain_text(
+            "Đã đọc được mã đơn thuốc điện tử.",
+        )
 
     def seed_inventory(self):
         self.page.evaluate("""() => {
