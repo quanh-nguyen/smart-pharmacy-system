@@ -1,3 +1,4 @@
+import { installCustomerDemoFlow } from './messaging-demo/customer-flow.js';
 import { mountMessaging } from './messaging.js';
 import { getMedicineOrders, renderOwnerOnlineOrders, startOwnerOrderWatch, stopOwnerOrderWatch } from "./medicine-order.js";
 import { fetchRoadDistances, fetchRoadRoute } from "./routing.js";
@@ -6,7 +7,7 @@ import { demoOrigin, demoPharmacies, openPharmacyOrder, openCheckoutHistory, get
 import { apiEnabled, apiRequest, getSession, saveSession, signIn, signOut } from "./api-client.js";
 import { renderApiHistory } from "./customer-api.js";
 import { boundsContain, findPharmacyCatalog, getMapCoordinates, getSearchBounds, prefetchPharmacyCatalog, validBounds } from "./pharmacy-catalog.js";
-import { findElectronicPrescriptionCodes, matchesMedicine, medicineLabel, parseMedicineList, readPrescriptionImage } from "./prescription.js?v=pharmacy-messaging-1";
+import { findElectronicPrescriptionCodes, matchesMedicine, medicineLabel, parseMedicineList, readPrescriptionImage } from "./prescription.js?v=owner-confirmation-demo-1";
 
 let mapResultsVersion = 0;
 let routeRequestVersion = 0;
@@ -81,11 +82,18 @@ const customerLoginButton = document.querySelector("#customerLoginButton");
 const customerRegisterButton = document.querySelector("#customerRegisterButton");
 const customerHistoryButton = document.querySelector("#customerHistoryButton");
 
+const refreshCustomerDemoOrders = !apiEnabled && document.querySelector('#demoCustomerOrdersDialog')
+  ? installCustomerDemoFlow(() => activeCustomer?.email) : null;
+
 function updateCustomerHeader() {
   const loggedIn = Boolean(activeCustomer && activeCustomer.role === "customer");
   customerLoginButton?.classList.toggle("hidden", loggedIn);
   customerRegisterButton?.classList.toggle("hidden", loggedIn);
   customerHistoryButton?.classList.toggle("hidden", !loggedIn);
+  for (const id of ['demoCustomerProfileButton', 'demoCustomerOrdersButton', 'demoCustomerFeedbackButton']) {
+    document.getElementById(id)?.classList.toggle('hidden', !loggedIn || apiEnabled);
+  }
+  refreshCustomerDemoOrders?.();
   if (customerNavGreeting) {
     customerNavGreeting.classList.toggle("hidden", !loggedIn);
     customerNavGreeting.textContent = loggedIn
@@ -423,6 +431,7 @@ function openCustomerDashboard() {
   customerDashboard.classList.remove("hidden");
   document.querySelector("#customerWelcome").textContent = `Xin chào ${activeCustomer?.name || activeCustomer?.email || "khách hàng"}. Đây là lịch sử đơn thuốc của bạn.`;
   renderCustomerHistory();
+  refreshCustomerDemoOrders?.(true);
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 

@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Quản lý hiệu thuốc | Smart Pharmacy</title>
   <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="../messaging-demo/workflow.css">
   <script src="../test-accounts.js"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="../runtime-config.js"></script><script type="module" src="./entry.js"></script>
 </head>
@@ -46,6 +47,7 @@
         <button type="button" class="nav-item" id="createDemoOrderButton" aria-haspopup="dialog">
           <span class="nav-icon" aria-hidden="true">＋</span>Tạo đơn hàng
         </button>
+        <button type="button" class="nav-item" id="ownerDemoFeedbackButton" aria-haspopup="dialog"><span class="nav-icon" aria-hidden="true">✎</span>Gửi phản hồi</button>
       </nav>
       <div class="sidebar-bottom">
         <div class="local-note"><span class="note-dot"></span><div><strong>Bản giao diện thử nghiệm</strong><small>Dữ liệu lưu trên trình duyệt này</small></div></div>
@@ -94,6 +96,10 @@
     <p id="createDemoOrderHint">Đơn demo được lưu trên trình duyệt sau khi bạn xác nhận.</p>
     <form id="createDemoOrderForm" class="form-grid">
       <div class="field full"><label for="demoOrderCustomer">Tên khách hàng (tùy chọn)</label><input id="demoOrderCustomer" name="customer" maxlength="100" autocomplete="off"></div>
+      <div class="field full"><label for="demoOrderCustomerEmail">Email tài khoản khách hàng demo</label><input id="demoOrderCustomerEmail" name="customerEmail" type="email" maxlength="160" required></div>
+      <div class="field"><label for="demoOrderSellerTax">Mã số thuế nhà thuốc (mẫu)</label><input id="demoOrderSellerTax" name="sellerTaxId" maxlength="30"></div>
+      <div class="field"><label for="demoOrderBuyerTax">Mã số thuế hoặc mã định danh người mua (mẫu)</label><input id="demoOrderBuyerTax" name="buyerTaxId" maxlength="30"></div>
+      <div class="field full"><label for="demoOrderBillingAddress">Địa chỉ người mua trên hóa đơn (mẫu)</label><input id="demoOrderBillingAddress" name="buyerAddress" maxlength="300"></div>
       <div class="field full">
         <label for="demoOrderFulfillment">Hình thức nhận hàng</label>
         <select id="demoOrderFulfillment" name="fulfillment">
@@ -119,7 +125,7 @@
       <p id="reviewDemoOrderStatus" role="status"></p>
       <div class="create-order-actions">
         <button type="button" class="button button-ghost" id="editDemoOrderButton">Quay lại chỉnh sửa</button>
-        <button type="button" class="button button-primary" id="confirmDemoOrderButton">Xác nhận đơn hàng</button>
+        <button type="button" class="button button-primary" id="confirmDemoOrderButton" disabled>Xác nhận và phát hành hóa đơn</button>
       </div>
     </div>
     <div id="viewDemoInvoice" hidden>
@@ -127,12 +133,26 @@
       <div class="create-order-actions"><button type="button" class="button button-ghost" id="closeSavedInvoiceButton">Đóng</button></div>
     </div>
   </dialog>
+  <dialog class="demo-flow-dialog" id="ownerDemoFeedbackDialog" aria-labelledby="ownerDemoFeedbackTitle">
+    <h2 id="ownerDemoFeedbackTitle">Gửi phản hồi</h2>
+    <form class="demo-flow-form">
+      <label>Nội dung phản hồi<textarea name="body" maxlength="1500" rows="4" required></textarea></label>
+      <p role="status"></p>
+      <div class="demo-flow-actions"><button class="button button-ghost" type="button" data-close-feedback>Đóng</button><button class="button button-primary" type="submit">Gửi phản hồi</button></div>
+    </form>
+  </dialog>
+  <dialog class="demo-flow-dialog" id="ownerDemoHealthDialog" aria-labelledby="ownerDemoHealthTitle">
+    <h2 id="ownerDemoHealthTitle">Thông tin được khách chia sẻ</h2>
+    <div id="ownerDemoHealthContent"></div>
+    <form method="dialog" class="demo-flow-actions"><button class="button button-ghost" type="submit">Đóng</button></form>
+  </dialog>
   <template id="demoOrderItemTemplate">
     <fieldset class="form-grid create-order-item">
       <legend></legend>
       <label class="field full">Tên thuốc hoặc sản phẩm<input name="product" maxlength="150" required></label>
       <label class="field">Số lượng<input name="quantity" type="number" min="1" max="9999" step="1" value="1" required></label>
       <label class="field">Đơn giá (đ)<input name="unitPrice" type="number" min="0" max="999999999" step="1" required></label>
+      <label class="field">Thuế GTGT (%)<input name="vatRate" type="number" min="0" max="100" step="0.01" value="0" required></label>
       <div class="full"><button type="button" class="button button-ghost" data-remove-item>Xóa sản phẩm</button></div>
     </fieldset>
   </template>

@@ -1,3 +1,5 @@
+import { installDemoFeedback } from '../messaging-demo/feedback.js';
+import { sharedHealth } from '../messaging-demo/workflow.js';
 import { installDemoOrderDialog } from './demo-order-dialog.js';
 import { mountMessaging } from '../messaging.js';
 import { demoRequest } from '../messaging-demo/demo-data.js';
@@ -13,6 +15,28 @@ import { renderSalesHistory } from './sales-history.js';
     getPharmacy: readOwnerProfile,
     onConfirmed: () => $('[data-view="history"]').click(),
   });
+  installDemoFeedback($('#ownerDemoFeedbackButton'), $('#ownerDemoFeedbackDialog'), 'pharmacy', () => read(KEYS.session, null)?.email);
+  function showDemoContact(thread) {
+    const dialog = $('#ownerDemoHealthDialog');
+    const target = $('#ownerDemoHealthContent');
+    target.replaceChildren();
+    try {
+      const health = sharedHealth(thread.customerEmail, read(KEYS.session, null)?.email);
+      if (!health) target.textContent = 'Khách hàng chưa chia sẻ thông tin sức khỏe với tài khoản nhà thuốc này.';
+      else {
+        for (const [label, value] of [['Tiền sử bệnh', health.history], ['Dị ứng', health.allergies]]) {
+          const line = document.createElement('p');
+          const title = document.createElement('strong');
+          title.textContent = label;
+          line.append(title, document.createTextNode(' · ' + (value || 'Chưa nhập')));
+          target.append(line);
+        }
+      }
+    } catch {
+      target.textContent = 'Chưa đọc được thông tin đã chia sẻ.';
+    }
+    dialog.showModal();
+  }
   const authGate=$('#authGate'),appShell=$('#appShell'),authForm=$('#ownerAuthForm');let authMode='login',map=null,marker=null,photo='',existingCatalog=[],selectedExisting=null;
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   function message(t,error=false){$('#authMessage').textContent=t;$('#authMessage').classList.toggle('error',error)}
@@ -62,7 +86,7 @@ import { renderSalesHistory } from './sales-history.js';
     if (view === 'profile') setTimeout(() => map?.invalidateSize(), 100);
     if (view === 'history') refreshSalesHistory();
     if (view === 'inbox' && !demoInboxMounted) {
-      mountMessaging($('#ownerDemoInbox'), { role: 'pharmacy', request: demoRequest('pharmacy') });
+      mountMessaging($('#ownerDemoInbox'), { role: 'pharmacy', request: demoRequest('pharmacy'), onContact: showDemoContact });
       demoInboxMounted = true;
     }
   }));

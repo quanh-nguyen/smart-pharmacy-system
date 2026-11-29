@@ -1,5 +1,6 @@
 import { escapeHtml as esc } from '../api-ui.js';
 import { invoiceMarkup } from '../invoice-markup.js';
+import { advanceDemoOrder, invoiceData, listDemoOrders, sendDemoOrder, watchDemoOrders } from '../messaging-demo/workflow.js';
 
 const storageKey = 'smartPharmacyManualDemoOrders_v1';
 const money = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' });
@@ -19,6 +20,7 @@ export function installDemoOrderDialog({ getOwnerEmail, getPharmacy, onConfirmed
   const addressField = document.querySelector('#demoOrderAddressField');
   const fulfillmentLabel = method => method === 'delivery' ? 'Giao tận nơi' : 'Nhận tại nhà thuốc';
   let draft = null;
+  const publish = document.querySelector('#confirmDemoOrderButton');
 
   function showStage(stage) {
     form.hidden = stage !== 'edit';
@@ -28,8 +30,8 @@ export function installDemoOrderDialog({ getOwnerEmail, getPharmacy, onConfirmed
       edit: 'Tạo đơn hàng', review: 'Kiểm tra lại đơn hàng', invoice: 'Hóa đơn demo',
     }[stage];
     document.querySelector('#createDemoOrderHint').textContent = {
-      edit: 'Đơn demo được lưu trên trình duyệt sau khi bạn xác nhận.',
-      review: 'Kiểm tra khách hàng, danh sách sản phẩm và tổng tiền trước khi xác nhận.',
+      edit: 'Chỉ dùng dữ liệu mẫu. Bấm Kiểm tra đơn hàng để gửi bản kiểm tra cho khách.',
+      review: 'Khách hàng phải xác nhận trước khi nhà thuốc phát hành hóa đơn demo.',
       invoice: 'Đơn đã lưu trong lịch sử trên trình duyệt này.',
     }[stage];
   }
@@ -41,27 +43,26 @@ export function installDemoOrderDialog({ getOwnerEmail, getPharmacy, onConfirmed
   function showHistory() {
     const ownerEmail = getOwnerEmail();
     try {
-      const orders = ownerEmail ? readOrders().filter(order => order.ownerEmail === ownerEmail) : [];
+      const orders = ownerEmail ? [...listDemoOrders('pharmacy', ownerEmail),
+        ...readOrders().filter(order => order.ownerEmail === ownerEmail)] : [];
       history.innerHTML = orders.length ? `<ul class="sales-history">${orders.map((order, index) => `<li>
         <strong>${esc(order.id)}</strong><span>${esc(order.customer || 'Khách lẻ')} · ${itemsOf(order).length} sản phẩm</span>
         <strong>${money.format(order.total)}</strong>
-        <button class="button button-ghost" type="button" data-invoice-index="${index}">Xem hóa đơn</button>
+        ${order.state === 'awaiting_customer' ? '<span>Chờ khách xác nhận</span>'
+          : order.state === 'customer_confirmed' ? `<button class="button button-primary" type="button" data-publish-index="${index}">Phát hành hóa đơn</button>`
+          : `<button class="button button-ghost" type="button" data-invoice-index="${index}">Xem hóa đơn</button>`}
       </li>`).join('')}</ul>` : '<p>Chưa có đơn hàng đã tạo.</p>';
       history.onclick = event => {
-        const button = event.target.closest('[data-invoice-index]');
+        const button = event.target.closest('[data-invoice-index], [data-publish-index]');
         if (!button || getOwnerEmail() !== ownerEmail || dialog.open) return;
-        const order = orders[Number(button.dataset.invoiceIndex)];
-        const pharmacy = order.pharmacy || { name: 'Nhà thuốc', address: '' };
-        const fulfillment = order.fulfillment === 'delivery' ? 'delivery' : 'pickup';
-        document.querySelector('#demoSavedInvoiceContent').innerHTML = invoiceMarkup({
-          ...order, pharmacy, customer: order.customer || 'Khách lẻ', fulfillment,
-          address: fulfillment === 'delivery' ? order.address : pharmacy.address,
-          isDemo: true, status: 'Đã xác nhận · Demo', paymentStatus: 'Chưa thanh toán', paymentInstruction: '',
-          items: itemsOf(order).map(item => ({
-            name: item.product, quantity: item.quantity, price: item.unitPrice, total: item.quantity * item.unitPrice,
-          })),
-          subtotal: order.total, shipping: 0,
-        });
+        const order = orders[Number(button.dataset.invoiceIndex ?? button.dataset.publishIndex)];
+        if (button.hasAttribute('data-publish-index')) {
+          draft = order;
+          showReview(order);
+          dialog.showModal();
+          return;
+        }
+        document.querySelector('#demoSavedInvoiceContent').innerHTML = invoiceMarkup(invoiceData(order));
         showStage('invoice');
         dialog.showModal();
       };
@@ -82,11 +83,12 @@ export function installDemoOrderDialog({ getOwnerEmail, getPharmacy, onConfirmed
       product: row.querySelector('[name=product]').value.trim(),
       quantity: row.querySelector('[name=quantity]').valueAsNumber,
       unitPrice: row.querySelector('[name=unitPrice]').valueAsNumber,
+      vatRate: row.querySelector('[name=vatRate]').valueAsNumber,
     }));
   }
 
   function orderTotal(items) {
-    return items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
+    return items.reduce((sum, item) => sum + item.quantity * item.unitPrice + Math.round(item.quantity * item.unitPrice * item.vatRate / 100), 0);
   }
 
   function updateTotal() {
@@ -158,23 +160,48 @@ export function installDemoOrderDialog({ getOwnerEmail, getPharmacy, onConfirmed
     dialog.close();
   });
   dialog.addEventListener('close', () => { draft = null; });
-  document.querySelector('#editDemoOrderButton').onclick = () => {
-    draft = null;
-    showStage('edit');
-    itemList.querySelector('[name=product]').focus();
-  };
-  document.querySelector('#confirmDemoOrderButton').onclick = () => {
-    if (!draft || draft.ownerEmail !== getOwnerEmail()) return;
+  document.querySelector('#editDemoOrderButton').onclick = () => dialog.close();
+  publish.onclick = () => {
+    if (!draft) return;
     try {
-      const order = { ...draft, confirmedAt: new Date().toISOString() };
-      localStorage.setItem(storageKey, JSON.stringify([order, ...readOrders()]));
-      draft = null;
+      advanceDemoOrder(draft.id, 'pharmacy', getOwnerEmail());
       dialog.close();
       onConfirmed();
-    } catch {
-      reviewStatus.textContent = 'Không thể lưu đơn demo trên trình duyệt này.';
+    } catch (error) {
+      reviewStatus.textContent = error.message;
     }
   };
+
+  function showReview(order) {
+    showStage('review');
+    document.querySelector('#editDemoOrderButton').textContent = 'Đóng';
+    publish.disabled = order.state !== 'customer_confirmed';
+    reviewStatus.textContent = publish.disabled ? 'Đã gửi bản kiểm tra. Đang chờ khách xác nhận.' : 'Khách đã xác nhận. Bạn có thể phát hành hóa đơn demo.';
+    document.querySelector('#reviewDemoOrderContent').innerHTML = `
+      <div class="order-review-info"><div><strong>Nhà thuốc</strong><p>${esc(order.pharmacy.name)}</p><p>${esc(order.pharmacy.address)}</p></div>
+        <div><strong>Khách hàng</strong><p>${esc(order.customer || 'Khách lẻ')}</p><p>${esc(order.customerEmail)}</p></div>
+        <div><strong>Hình thức nhận hàng</strong><p>${fulfillmentLabel(order.fulfillment)}</p>
+          ${order.fulfillment === 'delivery' ? `<p>${esc(order.address)}</p>` : ''}</div></div>
+      <div class="order-review-table"><table><thead><tr>
+        <th scope="col">Sản phẩm</th><th scope="col">SL</th><th scope="col">Đơn giá</th><th scope="col">Thuế GTGT</th><th scope="col">Thành tiền</th>
+      </tr></thead><tbody>${order.items.map(item => `<tr>
+        <td>${esc(item.product)}</td><td>${item.quantity}</td><td>${money.format(item.unitPrice)}</td>
+        <td>${item.vatRate}% · ${money.format(item.vat)}</td>
+        <td>${money.format(item.quantity * item.unitPrice + item.vat)}</td>
+      </tr>`).join('')}</tbody></table></div>
+      <p class="order-review-total">Tổng thanh toán <strong>${money.format(order.total)}</strong></p>`;
+  }
+
+  watchDemoOrders(() => {
+    const ownerEmail = getOwnerEmail();
+    if (!ownerEmail) return;
+    showHistory();
+    if (dialog.open && draft && !review.hidden) {
+      const current = listDemoOrders('pharmacy', ownerEmail).find(order => order.id === draft.id);
+      if (current?.state === 'issued') dialog.close();
+      else if (current) showReview(current);
+    }
+  });
   form.addEventListener('input', updateTotal);
   form.elements.fulfillment.addEventListener('change', updateAddressField);
   form.onsubmit = event => {
@@ -199,30 +226,29 @@ export function installDemoOrderDialog({ getOwnerEmail, getPharmacy, onConfirmed
       return;
     }
     const profile = getPharmacy();
-    draft = {
+    const subtotal = items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
+    const order = {
       id: `DH-DEMO-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
       ownerEmail,
+      customerEmail: form.elements.customerEmail.value,
       customer: form.elements.customer.value.trim(),
       pharmacy: { name: profile.name || 'Nhà thuốc', address: profile.address || '' },
-      fulfillment,
-      address: fulfillment === 'delivery' ? deliveryAddress : profile.address || '',
-      items, total, createdAt: new Date().toISOString(),
+      fulfillment, address: fulfillment === 'delivery' ? deliveryAddress : profile.address || '',
+      items: items.map(item => ({ ...item, vat: Math.round(item.quantity * item.unitPrice * item.vatRate / 100) })),
+      subtotal, total, vat: total - subtotal, createdAt: new Date().toISOString(),
+      invoiceDetails: {
+        sellerTaxId: form.elements.sellerTaxId.value.trim(),
+        buyerTaxId: form.elements.buyerTaxId.value.trim(),
+        buyerAddress: form.elements.buyerAddress.value.trim(),
+      },
     };
-    reviewStatus.textContent = '';
-    document.querySelector('#reviewDemoOrderContent').innerHTML = `
-      <div class="order-review-info"><div><strong>Nhà thuốc</strong><p>${esc(draft.pharmacy.name)}</p><p>${esc(draft.pharmacy.address)}</p></div>
-        <div><strong>Khách hàng</strong><p>${esc(draft.customer || 'Khách lẻ')}</p></div>
-        <div><strong>Hình thức nhận hàng</strong><p>${fulfillmentLabel(draft.fulfillment)}</p>
-          ${draft.fulfillment === 'delivery' ? `<p>${esc(draft.address)}</p>` : ''}</div></div>
-      <div class="order-review-table"><table><thead><tr>
-        <th scope="col">Sản phẩm</th><th scope="col">Số lượng</th><th scope="col">Đơn giá</th><th scope="col">Thành tiền</th>
-      </tr></thead><tbody>${items.map(item => `<tr>
-        <td>${esc(item.product)}</td><td>${item.quantity}</td><td>${money.format(item.unitPrice)}</td>
-        <td>${money.format(item.quantity * item.unitPrice)}</td>
-      </tr>`).join('')}</tbody></table></div>
-      <p class="order-review-total">Tổng thanh toán <strong>${money.format(total)}</strong></p>`;
-    showStage('review');
-    document.querySelector('#editDemoOrderButton').focus();
+    try {
+      draft = sendDemoOrder(order);
+      showReview(draft);
+      document.querySelector('#editDemoOrderButton').focus();
+    } catch (error) {
+      result.textContent = error.message || 'Không gửi được đơn demo.';
+    }
   };
   return showHistory;
 }

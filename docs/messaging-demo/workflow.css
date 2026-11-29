@@ -1,0 +1,13 @@
+.demo-flow-dialog { width: min(740px, calc(100% - 24px)); max-height: calc(100dvh - 24px); box-sizing: border-box; padding: 22px; border: 1px solid #dce6f2; border-radius: 14px; color: #172b46; }
+.demo-flow-dialog::backdrop { background: #172b4680; }
+.demo-flow-dialog h2 { margin: 0 0 10px; }
+.demo-flow-form { display: grid; gap: 12px; }
+.demo-flow-form label { display: grid; gap: 5px; }
+.demo-flow-form input:not([type=checkbox]), .demo-flow-form textarea { width: 100%; box-sizing: border-box; font: inherit; color: inherit; border: 1px solid #c9d8e7; border-radius: 8px; padding: 8px; }
+.demo-flow-form .demo-flow-consent { display: flex; align-items: flex-start; gap: 8px; }
+.demo-flow-form [role=status] { margin: 0; }
+.demo-flow-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.demo-flow-order { border: 1px solid #dce6f2; border-radius: 9px; margin: 8px 0; padding: 12px; }
+.demo-flow-order :is(h3,p) { margin: 4px 0; }
+.demo-flow-dialog .invoice-sheet { margin: 10px 0; }
+.nav-account-actions:has(#demoCustomerProfileButton:not(.hidden)) { flex-wrap: wrap; }

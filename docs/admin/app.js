@@ -1,3 +1,4 @@
+import { listFeedback } from '../messaging-demo/workflow.js';
 import { openPharmacyDetails } from './pharmacy-details.js';
 'use strict';
 const $ = (s, root=document) => root.querySelector(s);
@@ -20,7 +21,26 @@ function saveDb(){localStorage.setItem(DB_KEY,JSON.stringify(db))}
 function escapeHtml(v=''){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function log(message){db.activity.unshift({message,time:new Date().toLocaleString('vi-VN')});db.activity=db.activity.slice(0,100);saveDb();renderActivity()}
 let toastTimer;function toast(message,error=false){const el=$('#toast');el.textContent=message;el.className='toast show'+(error?' error':'');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.className='toast',2600)}
-function setView(view){$$('.view').forEach(el=>el.classList.toggle('active',el.id===`view-${view}`));$$('.nav-item').forEach(el=>el.classList.toggle('active',el.dataset.view===view));$('#pageTitle').textContent=({overview:'Tổng quan hệ thống',accounts:'Quản lý tài khoản',pharmacies:'Quản lý nhà thuốc',activity:'Nhật ký hoạt động'})[view]||'Quản trị hệ thống';if(view==='overview')renderOverview();if(view==='accounts')renderAccounts();if(view==='pharmacies')renderPharmacies();if(view==='activity')renderActivity()}
+function renderDemoFeedback() {
+  const target = $('#demoFeedbackList');
+  target.replaceChildren();
+  try {
+    const messages = listFeedback();
+    if (!messages.length) target.textContent = 'Chưa có phản hồi.';
+    for (const message of messages) {
+      const item = document.createElement('article');
+      const title = document.createElement('strong');
+      title.textContent = message.role === 'pharmacy' ? 'Chủ nhà thuốc' : 'Khách hàng';
+      const body = document.createElement('p');
+      body.textContent = message.body;
+      item.append(title, body);
+      target.append(item);
+    }
+  } catch {
+    target.textContent = 'Chưa đọc được phản hồi.';
+  }
+}
+function setView(view){if(view==='feedback'){renderDemoFeedback()}$$('.view').forEach(el=>el.classList.toggle('active',el.id===`view-${view}`));$$('.nav-item').forEach(el=>el.classList.toggle('active',el.dataset.view===view));$('#pageTitle').textContent=({overview:'Tổng quan hệ thống',accounts:'Quản lý tài khoản',pharmacies:'Quản lý nhà thuốc',feedback:'Phản hồi demo',activity:'Nhật ký hoạt động'})[view]||'Quản trị hệ thống';if(view==='overview')renderOverview();if(view==='accounts')renderAccounts();if(view==='pharmacies')renderPharmacies();if(view==='activity')renderActivity()}
 const roleLabel=r=>({customer:'Khách hàng',owner:'Chủ nhà thuốc',admin:'Quản trị viên'})[r]||r;
 const statusLabel=s=>({active:'Hoạt động',locked:'Đã khóa',pending:'Chờ duyệt',approved:'Đã duyệt',rejected:'Từ chối'})[s]||s;
 function pharmacyDetailsButton(pharmacy) {

@@ -8,9 +8,10 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <link rel="stylesheet" href="./style.css?v=pharmacy-messaging-1" />
+    <link rel="stylesheet" href="./style.css?v=owner-confirmation-demo-1" />
     <link rel="stylesheet" href="./search-enhancements.css" />
     <link rel="stylesheet" href="./checkout.css" />
+    <link rel="stylesheet" href="./messaging-demo/workflow.css" />
     <link rel="stylesheet" href="./api-workspace.css" />
     <link rel="stylesheet" href="./medicine-order.css" />
   </head>
@@ -23,6 +24,9 @@
           <span class="customer-nav-greeting hidden" id="customerNavGreeting"></span>
           
           <button class="account-nav-button hidden" id="customerHistoryButton" type="button" aria-controls="customerDashboard">Lịch sử đơn thuốc</button>
+          <button class="account-nav-button hidden" id="demoCustomerProfileButton" type="button">Hồ sơ khách hàng</button>
+          <button class="account-nav-button hidden" id="demoCustomerOrdersButton" type="button">Đơn &amp; hóa đơn</button>
+          <button class="account-nav-button hidden" id="demoCustomerFeedbackButton" type="button">Gửi phản hồi</button>
           <button class="account-nav-button" id="customerLoginButton" type="button">Đăng nhập</button>
           <button class="account-nav-button account-nav-primary" id="customerRegisterButton" type="button">Tạo tài khoản</button>
         </div>
@@ -295,6 +299,36 @@
       </div>
     </section>
 
+    <dialog class="demo-flow-dialog" id="demoCustomerProfileDialog" aria-labelledby="demoCustomerProfileTitle">
+      <h2 id="demoCustomerProfileTitle">Hồ sơ khách hàng demo</h2>
+      <p>Chỉ nhập dữ liệu mẫu. Hồ sơ được lưu trên trình duyệt này.</p>
+      <form class="demo-flow-form">
+        <label>Số điện thoại<input name="phone" type="tel" maxlength="20"></label>
+        <label>Địa chỉ<input name="address" maxlength="300"></label>
+        <label>Tiền sử bệnh<textarea name="history" maxlength="1000" rows="2"></textarea></label>
+        <label>Dị ứng<textarea name="allergies" maxlength="1000" rows="2"></textarea></label>
+        <label>Email tài khoản chủ nhà thuốc được xem<input name="shareWith" type="email" maxlength="160"></label>
+        <label class="demo-flow-consent"><input name="consent" type="checkbox"> Cho nhà thuốc này xem tiền sử bệnh và dị ứng trong hộp thư demo</label>
+        <p id="demoCustomerProfileStatus" role="status"></p>
+        <div class="demo-flow-actions"><button class="secondary-button" type="button" id="closeDemoCustomerProfile">Đóng</button><button class="primary" type="submit">Lưu hồ sơ</button></div>
+      </form>
+    </dialog>
+    <dialog class="demo-flow-dialog" id="demoCustomerOrdersDialog" aria-labelledby="demoCustomerOrdersTitle">
+      <h2 id="demoCustomerOrdersTitle">Đơn chờ xác nhận và hóa đơn</h2>
+      <p id="demoCustomerOrderStatus" role="status"></p>
+      <div id="demoCustomerOrdersList"></div>
+      <div id="demoCustomerInvoice"></div>
+      <div class="demo-flow-actions"><button class="secondary-button" id="closeDemoCustomerOrders" type="button">Đóng</button></div>
+    </dialog>
+    <dialog class="demo-flow-dialog" id="demoCustomerFeedbackDialog" aria-labelledby="demoCustomerFeedbackTitle">
+      <h2 id="demoCustomerFeedbackTitle">Gửi phản hồi</h2>
+      <form class="demo-flow-form">
+        <label>Nội dung phản hồi<textarea name="body" maxlength="1500" rows="4" required></textarea></label>
+        <p role="status"></p>
+        <div class="demo-flow-actions"><button class="secondary-button" type="button" data-close-feedback>Đóng</button><button class="primary" type="submit">Gửi phản hồi</button></div>
+      </form>
+    </dialog>
+
     <div class="auth-modal hidden" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authTitle">
       <div class="auth-card">
         <button class="auth-close" id="closeAuth" aria-label="Đóng">×</button>
@@ -418,6 +452,6 @@
     <script src="./runtime-config.js"></script>
     <script src="./test-accounts.js"></script>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script type="module" src="./app.js?v=pharmacy-messaging-1"></script>
+    <script type="module" src="./app.js?v=owner-confirmation-demo-1"></script>
   </body>
 </html>

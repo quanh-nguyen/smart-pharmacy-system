@@ -8,7 +8,7 @@ document.head.append(stylesheet);
 
 const date = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' });
 
-export function mountMessaging(root, { role, request = apiRequest, search = '', draft = '' }) {
+export function mountMessaging(root, { role, request = apiRequest, search = '', draft = '', onContact }) {
   const customer = role === 'customer';
   root.classList.add('pharmacy-messaging');
   root.innerHTML = `<div class="pm-toolbar">
@@ -22,7 +22,9 @@ export function mountMessaging(root, { role, request = apiRequest, search = '', 
     <div class="pm-layout">
       <div class="pm-conversations" data-threads aria-label="Hội thoại"></div>
       <div class="pm-thread">
-        <h3 data-peer>Chọn một hội thoại</h3>
+        <div class="pm-thread-heading"><h3 data-peer>Chọn một hội thoại</h3>
+          ${onContact ? '<button type="button" data-contact aria-label="Xem thông tin khách hàng" hidden>⋯</button>' : ''}
+        </div>
         <button type="button" data-older hidden>Xem tin cũ hơn</button>
         <div class="pm-messages" data-messages aria-label="Nội dung hội thoại"></div>
         <form data-compose hidden>
@@ -88,6 +90,8 @@ export function mountMessaging(root, { role, request = apiRequest, search = '', 
     const selected = threads.find(thread => thread.id === id);
     $('[data-peer]').textContent = selected ? peer(selected) : 'Hội thoại';
     compose.hidden = false;
+    const contact = $('[data-contact]');
+    if (contact) contact.hidden = !selected?.customerEmail;
     if (draftText) {
       compose.elements.body.value = draftText.slice(0, 1000);
       draftText = '';
@@ -114,6 +118,10 @@ export function mountMessaging(root, { role, request = apiRequest, search = '', 
       const { data } = await api('/threads', { method: 'POST', body: { pharmacyId: Number(button.dataset.store) } });
       if (confirmCurrent(revision)) await openThread(data.id);
     }, button);
+    if ('contact' in button.dataset) {
+      const selected = threads.find(thread => thread.id === active);
+      if (selected?.customerEmail) onContact?.(selected);
+    }
     if ('refresh' in button.dataset) void run(() => refresh(), button);
     if ('older' in button.dataset && messages.length) void run(async () => {
       const revision = generation;

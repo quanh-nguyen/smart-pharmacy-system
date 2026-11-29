@@ -1,5 +1,5 @@
 const pharmacy = { id: 7, name: 'Nhà thuốc An Tâm (Demo)', address: '12 Đường Mẫu, Hà Nội' };
-const thread = { id: 1, pharmacyName: pharmacy.name, pharmacyAddress: pharmacy.address, customerName: 'Khách hàng #MẪU01' };
+const thread = { id: 1, pharmacyName: pharmacy.name, pharmacyAddress: pharmacy.address, customerName: 'Khách hàng #MẪU01', customerEmail: 'test@gmail.com' };
 const messages = [
   { id: 1, sender: 'customer', body: 'Chào nhà thuốc, bên mình còn nước muối sinh lý loại 500 ml không ạ?', sentAt: new Date(Date.now() - 120000).toISOString() },
   { id: 2, sender: 'pharmacy', body: 'Chào bạn! Bên mình còn loại 500 ml. Bạn có thể ghé quầy để hỏi thêm nhé.', sentAt: new Date(Date.now() - 60000).toISOString() },

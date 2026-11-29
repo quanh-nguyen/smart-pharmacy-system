@@ -39,3 +39,6 @@
   .pm-layout { grid-template-columns: 1fr; }
   .pm-conversations { max-height: 126px; }
 }
+
+.pm-thread-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.pm-thread-heading [data-contact] { color: #225cb7; background: #eef4fa; font-size: 1.1rem; }
