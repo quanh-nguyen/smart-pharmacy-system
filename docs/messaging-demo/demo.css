@@ -5,3 +5,20 @@ h1 { margin-bottom: 4px; }
 .demo-panels section { min-width: 0; padding: 16px; border: 1px solid #dce7f3; border-radius: 14px; background: #fff; }
 .demo-panels h2 { margin: 0 0 12px; font-size: 1.25rem; }
 * { box-sizing: border-box; }
+.demo-panels h3 { margin: 0 0 12px; font-size: 1.05rem; }
+.demo-order-card { border-top: 1px solid #dce7f3; padding: 12px 0; }
+.demo-order-card > div { display: flex; justify-content: space-between; gap: 10px; align-items: center; flex-wrap: wrap; }
+.demo-order-card p { margin: 5px 0; }
+.demo-order-meta { font-size: .85rem; color: #506781; }
+.demo-button { padding: 7px 12px; border: 1px solid #225cb7; border-radius: 8px; background: #225cb7; color: #fff; font: inherit; cursor: pointer; }
+.demo-secondary { color: #225cb7; background: #fff; }
+.demo-order-notice { margin: 10px 0; padding: 10px; border-radius: 8px; color: #694e15; background: #fff4d9; }
+.demo-order-notice button { margin: 5px 5px 0 0; }
+.demo-order-dialog { width: min(720px, calc(100% - 24px)); max-height: calc(100dvh - 24px); padding: 16px; border: 0; border-radius: 14px; }
+.demo-order-dialog::backdrop { background: #172b4680; }
+.demo-dialog-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.demo-dialog-actions h2 { margin: 0 auto 0 0; }
+.demo-order-dialog .invoice-sheet { margin: 0; }
+@media print {
+  .demo-dialog-actions { display: none !important; }
+}
