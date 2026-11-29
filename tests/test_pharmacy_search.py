@@ -648,13 +648,11 @@ window.Tesseract = {createWorker: async () => ({
             "buffer": base64.b64decode(image),
         })
 
-    def test_prescription_panel_links_to_national_prescription_portal(self):
+    def test_prescription_panel_describes_in_app_national_comparison(self):
         self.page.locator('[data-tab="prescription"]').click()
         panel = self.page.locator("#prescription")
         expect(panel.get_by_role("heading", name="Đối chiếu đơn thuốc theo mã")).to_be_visible()
-        expect(panel.get_by_role("link", name="Mở Cổng Đơn thuốc Quốc gia")).to_have_attribute(
-            "href", "https://donthuocquocgia.vn/",
-        )
+        expect(panel.locator('a[href*="donthuocquocgia.vn"]')).to_have_count(0)
         expect(panel.locator("#prescriptionDoctorName")).to_have_count(0)
 
     def seed_inventory(self):
@@ -672,6 +670,8 @@ window.Tesseract = {createWorker: async () => ({
 
     def test_prescription_panel_finds_nearby_pharmacies_without_a_prescription(self):
         self.seed_inventory()
+        first, *others = self.payload["elements"]
+        self.payload = {"elements": [{**first, "tags": {**first["tags"], "phone": "0901234567"}}, *others]}
         self.page.locator('[data-tab="prescription"]').click()
         expect(self.page.locator("#medicineInput")).to_have_value("")
         expect(self.page.locator("#confirmPrescriptionMedicines")).to_be_disabled()
@@ -681,6 +681,8 @@ window.Tesseract = {createWorker: async () => ({
             "Nhà thuốc gần nhất", "Nhà thuốc trong tòa nhà", "Nhà thuốc thứ ba",
         ])
         expect(self.page.locator(".stock-match")).to_have_count(0)
+        expect(self.page.locator('#pharmacyList a[href^="tel:"]')).to_have_count(0)
+        expect(self.page.locator("#pharmacyList .contact-chat")).to_have_count(3)
         self.assertTrue(self.requests)
         self.assertEqual(self.stock_requests, [])
         self.page.locator("#medicineInput").fill("Loratadine 10mg")

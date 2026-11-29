@@ -5,7 +5,7 @@ import { demoOrigin, demoPharmacies, openPharmacyOrder, openCheckoutHistory, get
 import { apiEnabled, apiRequest, getSession, saveSession, signIn, signOut } from "./api-client.js";
 import { renderApiHistory } from "./customer-api.js";
 import { boundsContain, findPharmacyCatalog, getMapCoordinates, getSearchBounds, prefetchPharmacyCatalog, validBounds } from "./pharmacy-catalog.js";
-import { matchesMedicine, medicineLabel, parseMedicineList, readPrescriptionImage } from "./prescription.js?v=national-prescription-1";
+import { matchesMedicine, medicineLabel, parseMedicineList, readPrescriptionImage } from "./prescription.js?v=national-prescription-2";
 
 let mapResultsVersion = 0;
 let routeRequestVersion = 0;
@@ -844,7 +844,7 @@ addListener(pharmacySuggestions, "click", (event) => {
   if (item.dataset.testAccount === "true") {
     closeSearchSuggestions();
     lowerPharmacySearch();
-    statusText.textContent = "Nhà thuốc thử nghiệm chưa cung cấp số điện thoại liên hệ. Hãy chọn nhà thuốc có thông tin điện thoại để gọi hoặc nhắn tin.";
+    statusText.textContent = "Hãy dùng nút Nhắn tin ở danh sách kết quả để mở cuộc trò chuyện demo.";
     return;
   }
   const index = Number(item.dataset.index);
@@ -1867,7 +1867,7 @@ function drawMapPharmacies(items, mode, origin, preserveRoute = false) {
         ${pharmacy.phone ? `<br><small class="pharmacy-phone">Điện thoại: ${escapeAddressHtml(pharmacy.phone)}</small>` : '<br><small class="pharmacy-phone-unavailable">Chưa có số điện thoại được cung cấp</small>'}
         ${pharmacy.isDemo ? '<br><span class="demo-badge">Nhà thuốc minh họa · thông tin liên hệ chưa xác thực</span>' : ""}
       </div>
-      <div class="pharmacy-actions">${origin ? '<button class="outline-button route-button" type="button">Đường đi</button>' : ""}${pharmacy.phone ? `<a class="primary contact-call" href="tel:${encodeURIComponent(pharmacy.phone.replace(/[^+\d]/g, ""))}">Gọi điện</a>` : ""}<button class="outline-button contact-chat" type="button" data-chat-pharmacy="${index}" data-chat-name="${escapeAddressHtml(pharmacy.name)}" data-chat-address="${escapeAddressHtml(pharmacy.address)}"><span aria-hidden="true">▣</span> Nhắn tin</button></div></div>`;
+      <div class="pharmacy-actions">${origin ? '<button class="outline-button route-button" type="button">Đường đi</button>' : ""}<button class="outline-button contact-chat" type="button" data-chat-pharmacy="${index}" data-chat-name="${escapeAddressHtml(pharmacy.name)}" data-chat-address="${escapeAddressHtml(pharmacy.address)}"><span aria-hidden="true">▣</span> Nhắn tin</button></div></div>`;
     if (origin) article.querySelector(".route-button").addEventListener("click", () => showPharmacyRoute(origin, pharmacy));
     pharmacyList.appendChild(article);
   });

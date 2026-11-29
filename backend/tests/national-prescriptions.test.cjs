@@ -49,3 +49,16 @@ test('looks up a prescription using the Decision 808 endpoint and exposes only c
   fetch.mock.mockImplementationOnce(async () => Response.json({ ma_don_thuoc: 'another' }));
   await assert.rejects(lookupNationalPrescription('12345abc1234-c'), { statusCode: 502 });
 });
+
+test('compares medicines without treating omitted strengths or duplicates as exact matches', async () => {
+  const { comparePrescriptions } = await import('../../docs/pharmacy/prescription-comparison.js');
+  const rows = comparePrescriptions(
+    'Paracetamol 500mg\nLoratadine 5 mg\nCetirizine\nOresol\nParacetamol 500mg',
+    ['Paracetamol 500 mg', 'Loratadine 10mg', 'Cetirizine 10mg', 'Vitamin C 500mg'],
+  );
+  assert.deepEqual(rows.map(row => row.status), [
+    'match', 'different-strength', 'unknown-strength', 'local-only', 'local-only', 'national-only',
+  ]);
+  assert.equal(rows[1].national, 'Loratadine 10mg');
+  assert.equal(rows[5].national, 'Vitamin C 500mg');
+});

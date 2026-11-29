@@ -1,6 +1,8 @@
 import { apiRequest, getSession, signIn, signOut } from '../api-client.js';
 import { escapeHtml, installStyles, submitForm } from '../api-ui.js';
 import { renderSalesHistory } from './sales-history.js';
+import { medicineLabel, readPrescriptionImage } from '../prescription.js';
+import { comparePrescriptions } from './prescription-comparison.js';
 
 installStyles();
 document.body.innerHTML = `<main class="api-page">
@@ -23,7 +25,14 @@ document.body.innerHTML = `<main class="api-page">
     <label>Mã đơn thuốc điện tử
       <input name="code" required minlength="14" maxlength="14" pattern="[A-Za-z0-9]{12}-[CcNnHhYy]" autocapitalize="off" autocomplete="off" spellcheck="false">
     </label>
-    <div><button type="submit">Tra cứu đơn thuốc</button></div>
+    <label>Ảnh đơn để đọc danh sách thuốc (tùy chọn)
+      <input id="nationalLookupImage" type="file" accept="image/*">
+    </label>
+    <label class="full">Thuốc trên đơn của bạn (mỗi thuốc một dòng, gồm tên và hàm lượng)
+      <textarea name="medicines" rows="4" maxlength="4000" required></textarea>
+    </label>
+    <p id="nationalImageStatus" class="full" role="status"></p>
+    <div><button type="submit">So sánh đơn thuốc</button></div>
   </form>
   <p id="nationalLookupStatus" role="status"></p>
   <div id="nationalLookupResult"></div>
@@ -34,10 +43,78 @@ const status = $('#status');
 let salesPage = 1;
 let salesRequest = 0;
 
-function clearNationalLookup() {
-  $('#nationalLookupForm').reset();
+let lookupRevision = 0;
+let imageReader;
+
+const comparisonLabels = {
+  match: 'Khớp tên và hàm lượng',
+  'different-strength': 'Khác hàm lượng',
+  'unknown-strength': 'Thiếu hàm lượng để so sánh',
+  'local-only': 'Chỉ có trong đơn cần đối chiếu',
+  'national-only': 'Chỉ có trong đơn quốc gia',
+};
+
+function comparisonTable(rows) {
+  return `<h4>Đối chiếu danh sách thuốc</h4>
+    <p>Đối chiếu theo tên và hàm lượng được ghi. Kiểm tra lại ảnh gốc và dữ liệu đơn khi có sai khác.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th scope="col">Đơn cần đối chiếu</th><th scope="col">Đơn quốc gia</th><th scope="col">Kết quả</th></tr></thead>
+      <tbody>${rows.map(row => `<tr><td>${escapeHtml(row.local || '—')}</td>
+        <td>${escapeHtml(row.national || '—')}</td><td>${comparisonLabels[row.status]}</td></tr>`).join('')}</tbody>
+    </table></div>`;
+}
+
+function invalidateNationalComparison() {
+  lookupRevision++;
   $('#nationalLookupStatus').textContent = '';
   $('#nationalLookupResult').replaceChildren();
+}
+
+$('#nationalLookupForm').addEventListener('input', invalidateNationalComparison);
+$('#nationalLookupForm').elements.medicines.addEventListener('input', () => {
+  if (!imageReader) return;
+  imageReader.abort();
+  imageReader = null;
+  $('#nationalImageStatus').textContent = '';
+});
+$('#nationalLookupImage').addEventListener('change', async event => {
+  imageReader?.abort();
+  imageReader = null;
+  const file = event.target.files[0];
+  const imageStatus = $('#nationalImageStatus');
+  imageStatus.textContent = '';
+  if (!file) return;
+  if (!file.type.startsWith('image/') || file.size > 10 * 1024 * 1024) {
+    imageStatus.textContent = 'Hãy chọn ảnh không quá 10 MB.';
+    return;
+  }
+
+  const controller = new AbortController();
+  imageReader = controller;
+  imageStatus.textContent = 'Đang đọc danh sách thuốc từ ảnh…';
+  try {
+    const medicines = await readPrescriptionImage(file, { signal: controller.signal });
+    if (controller.signal.aborted) return;
+    if (medicines.length) {
+      $('#nationalLookupForm').elements.medicines.value = medicines.map(medicineLabel).join('\n');
+      invalidateNationalComparison();
+    }
+    imageStatus.textContent = medicines.length
+      ? 'Hãy kiểm tra và chỉnh lại danh sách thuốc trước khi so sánh.'
+      : 'Chưa đọc rõ thuốc từ ảnh. Bạn có thể nhập danh sách bằng tay.';
+  } catch {
+    if (!controller.signal.aborted) imageStatus.textContent = 'Chưa đọc được ảnh. Bạn có thể nhập danh sách bằng tay.';
+  } finally {
+    if (imageReader === controller) imageReader = null;
+  }
+});
+
+function clearNationalLookup() {
+  $('#nationalLookupForm').reset();
+  invalidateNationalComparison();
+  imageReader?.abort();
+  imageReader = null;
+  $('#nationalImageStatus').textContent = '';
   $('#nationalLookup').hidden = true;
 }
 
@@ -45,7 +122,13 @@ $('#nationalLookupForm').onsubmit = event => {
   const lookupStatus = $('#nationalLookupStatus');
   const result = $('#nationalLookupResult');
   const ownerId = getSession()?.user?.id;
-  return submitForm(event, async ({ code }) => {
+  const revision = ++lookupRevision;
+  const stillCurrent = () => revision === lookupRevision && !$('#nationalLookup').hidden && getSession()?.user?.id === ownerId;
+  return submitForm(event, async ({ code, medicines }) => {
+    if (!medicines.trim()) {
+      lookupStatus.textContent = 'Hãy nhập ít nhất một tên thuốc để so sánh.';
+      return;
+    }
     lookupStatus.textContent = 'Đang tra cứu…';
     result.replaceChildren();
     try {
@@ -53,16 +136,18 @@ $('#nationalLookupForm').onsubmit = event => {
         method: 'POST',
         body: { code: code.trim() },
       });
-      if ($('#nationalLookup').hidden || getSession()?.user?.id !== ownerId) return;
-      lookupStatus.textContent = 'Đã tìm thấy đơn trên Cổng Đơn thuốc Quốc gia.';
+      if (!stillCurrent()) return;
+      lookupStatus.textContent = 'Đã đối chiếu với đơn thuốc quốc gia.';
       result.innerHTML = `<dl>
         <dt>Mã đơn</dt><dd>${escapeHtml(data.code)}</dd>
         <dt>Bác sĩ kê đơn</dt><dd>${escapeHtml(data.prescriber || 'Chưa có thông tin')}</dd>
         <dt>Cơ sở khám chữa bệnh</dt><dd>${escapeHtml(data.facility || 'Chưa có thông tin')}</dd>
         <dt>Ngày kê đơn</dt><dd>${escapeHtml(data.prescribedAt || 'Chưa có thông tin')}</dd>
-      </dl>${data.medicines.length ? `<h4>Thuốc được kê</h4><ul>${data.medicines.map(name => `<li>${escapeHtml(name)}</li>`).join('')}</ul>` : ''}`;
+      </dl>${data.medicines.length
+        ? comparisonTable(comparePrescriptions(medicines, data.medicines))
+        : '<p>Đơn quốc gia chưa có danh sách thuốc để đối chiếu.</p>'}`;
     } catch (error) {
-      if (!$('#nationalLookup').hidden && getSession()?.user?.id === ownerId) lookupStatus.textContent = error.message;
+      if (stillCurrent()) lookupStatus.textContent = error.message;
     }
   }, lookupStatus);
 };
