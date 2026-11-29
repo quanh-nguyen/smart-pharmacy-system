@@ -733,7 +733,6 @@ footer {
   border-radius: 20px;
   background: rgba(255, 255, 255, .97);
   box-shadow: 0 16px 42px rgba(28, 60, 110, .14), 0 3px 10px rgba(28, 60, 110, .05);
-  animation: pharmacySearchFloat 6s ease-in-out infinite;
   backdrop-filter: blur(10px);
 }
 .pharmacy-search label {
@@ -754,7 +753,6 @@ footer {
   transition: border-color .2s ease, box-shadow .2s ease, background-color .2s ease, transform .2s ease;
 }
 .pharmacy-search input:focus {
-  transform: translateY(-1px);
   box-shadow: 0 0 0 4px rgba(37, 99, 201, .11), 0 5px 14px rgba(37, 99, 201, .08);
 }
 .pharmacy-search .pharmacy-name-search {
@@ -784,10 +782,6 @@ footer {
   animation: pharmacySuggestionsIn .18s ease-out both;
 }
 .pharmacy-suggestion { gap: 12px; padding: 10px; border-radius: 10px; }
-@keyframes pharmacySearchFloat {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-3px); }
-}
 @keyframes pharmacySuggestionsIn {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }

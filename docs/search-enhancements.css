@@ -27,7 +27,6 @@
 .search-empty-state a { color:#2563c9; font-size:12px; font-weight:700; text-decoration:none; }
 .search-empty-state a:hover { text-decoration:underline; }
 @media (max-width:560px) {
-  .pharmacy-search:focus-within { width:min(280px,80vw); }
   .pharmacy-search:focus-within input { width:100%; color:#172033; }
   .pharmacy-suggestions { width:min(390px,90vw); max-height:60vh; }
 }
@@ -35,35 +34,6 @@
 /* Nhà thuốc test không có ảnh/địa chỉ: dùng ô chữ thay cho ảnh */
 .suggestion-avatar { display:grid; place-items:center; width:44px; height:44px; border-radius:10px; background:#e8f0fe; color:#2563c9; font-size:22px; font-weight:700; }
 .pharmacy-suggestion:not(:has(small)) .suggestion-copy { align-self:center; }
-
-/* Khi người dùng chạm/nhập vào ô tìm kiếm, đưa cả khung lên đầu màn hình để
-   danh sách gợi ý không bị khuất phía dưới bản đồ hoặc mép màn hình. */
-.pharmacy-search { z-index: 1200; }
-.pharmacy-suggestions { z-index: 1201; }
-.pharmacy-search.is-raised {
-  position: fixed;
-  top: max(12px, env(safe-area-inset-top));
-  bottom: auto;
-  max-height: calc(100dvh - 24px);
-}
-.pharmacy-search.is-raised .pharmacy-suggestions {
-  position: relative;
-  top: auto;
-  left: auto;
-  right: auto;
-  width: 100%;
-  max-height: min(42dvh, 300px);
-  margin-top: 8px;
-  overflow-y: auto;
-  box-sizing: border-box;
-}
-@media (max-width: 700px) {
-  .pharmacy-search.is-raised {
-    left: 50%; right: auto; transform: translateX(-50%);
-    width: min(420px, calc(100vw - 24px));
-  }
-}
-
 
 /* Google-like pharmacy suggestions: readable, spacious, and with a pinned demo entry. */
 .pharmacy-suggestions {
@@ -84,13 +54,12 @@
   padding: 10px 12px;
   border-radius: 12px;
   cursor: pointer;
-  transition: background .16s ease, transform .16s ease;
+  transition: background .16s ease;
 }
 .pharmacy-suggestion:hover,
 .pharmacy-suggestion:focus,
 .pharmacy-suggestion.is-active {
   background: #f1f6ff;
-  transform: translateX(2px);
 }
 .pharmacy-suggestion img,
 .pharmacy-suggestion .suggestion-avatar {
@@ -123,3 +92,40 @@
 @media (max-width: 560px) {
   .pharmacy-suggestions { width: min(560px, calc(100vw - 24px)); }
 }
+
+/* Keep the input anchored while its suggestion list opens above it. */
+.pharmacy-search { animation: none; z-index: 1200; }
+.pharmacy-search .pharmacy-suggestions {
+  top: auto;
+  bottom: calc(100% + 10px);
+  right: 0;
+  left: auto;
+  width: 100%;
+  max-height: min(48dvh, 440px);
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  animation: none;
+}
+@media (max-width: 700px) {
+  .pharmacy-search {
+    left: 50%;
+    right: auto;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    width: min(360px, calc(100vw - 24px));
+  }
+  .pharmacy-search .pharmacy-suggestions { max-height: min(38dvh, 300px); }
+}
+@media (max-width: 700px) {
+  .nav .pharmacy-search, .nav .pharmacy-search:focus-within {
+    position: fixed;
+    inset: auto;
+    left: 50%;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    width: min(360px, calc(100vw - 24px));
+    transform: translateX(-50%);
+  }
+}
+.pharmacy-search { transition: none; }

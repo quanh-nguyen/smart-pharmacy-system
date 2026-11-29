@@ -805,7 +805,6 @@ async function submitPharmacySearch() {
     return;
   }
   closeSearchSuggestions();
-  lowerPharmacySearch();
   updateSearchClearButton();
   if (lastPharmacySearch?.type === "address") {
     await searchPharmaciesByAddress(lastPharmacySearch.location, query);
@@ -819,21 +818,10 @@ async function submitPharmacySearch() {
 }
 
 
-function raisePharmacySearch() {
-  const panel = document.querySelector(".pharmacy-search");
-  if (panel) panel.classList.add("is-raised");
-}
-function lowerPharmacySearch() {
-  const panel = document.querySelector(".pharmacy-search");
-  if (panel) panel.classList.remove("is-raised");
-}
-
 addListener(pharmacySearch, "focus", () => {
-  raisePharmacySearch();
   showSearchSuggestions(pharmacySearch.value);
 });
 addListener(pharmacySearch, "input", () => {
-  raisePharmacySearch();
   showSearchSuggestions(pharmacySearch.value);
 });
 addListener(pharmacySearch, "keydown", (event) => {
@@ -872,7 +860,6 @@ addListener(pharmacySuggestions, "click", (event) => {
   if (!item) return;
   if (item.dataset.testAccount === "true") {
     closeSearchSuggestions();
-    lowerPharmacySearch();
     statusText.textContent = "Hãy dùng nút Nhắn tin ở danh sách kết quả để mở cuộc trò chuyện demo.";
     return;
   }
@@ -881,13 +868,11 @@ addListener(pharmacySuggestions, "click", (event) => {
   if (pharmacy?.link) {
     window.open(pharmacy.link, "_blank", "noopener,noreferrer");
     closeSearchSuggestions();
-    lowerPharmacySearch();
   }
 });
 addListener(document, "click", (event) => {
   if (!event.target.closest(".pharmacy-search")) {
     closeSearchSuggestions();
-    lowerPharmacySearch();
   }
 });
 
