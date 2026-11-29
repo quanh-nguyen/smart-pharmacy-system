@@ -869,7 +869,4 @@ footer {
   text-align: left;
 }
 .prescription-document h3 { margin: 0; font-size: 1rem; }
-.prescription-document dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; }
-.prescription-document dt { font-weight: 600; }
-.prescription-document dd { margin: 0; overflow-wrap: anywhere; }
-.prescription-document p { margin: 0; font-size: 0.85rem; }
+.prescription-document p { margin: 8px 0; font-size: 0.85rem; }

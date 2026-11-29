@@ -648,44 +648,14 @@ window.Tesseract = {createWorker: async () => ({
             "buffer": base64.b64decode(image),
         })
 
-    def test_document_ocr_shows_doctor_signature_and_red_stamp_separately(self):
-        full_page = {"text": "ĐƠN THUỐC\n1. Paracetamol 500mg\nBác sĩ khám: Ngư Hữu", "confidence": 95}
-        footer = {"text": "PGS.TS Ngư Hữu", "confidence": 93}
-        prescriber_line = {"text": "Nguyễn Minh An", "confidence": 96}
-        self.ocr_readings = [full_page, full_page, full_page, footer, prescriber_line]
+    def test_prescription_panel_links_to_national_prescription_portal(self):
         self.page.locator('[data-tab="prescription"]').click()
-        expect(self.page.locator("#prescriptionDocument")).to_be_visible()
-        expect(self.page.locator("#prescriptionDoctorName")).to_have_text("Chưa có ảnh")
-        image = self.page.evaluate("""() => {
-            const canvas = document.createElement('canvas');
-            canvas.width = 400; canvas.height = 600;
-            const ctx = canvas.getContext('2d');
-            ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 400, 600);
-            ctx.lineWidth = 2;
-            ctx.strokeStyle = '#8996c0';
-            ctx.beginPath(); ctx.moveTo(222, 447); ctx.lineTo(236, 436);
-            ctx.lineTo(248, 444); ctx.lineTo(259, 437); ctx.lineTo(271, 444);
-            ctx.lineTo(303, 440); ctx.stroke();
-            ctx.lineWidth = 3;
-            ctx.strokeStyle = '#b5283d';
-            ctx.strokeRect(200, 441, 135, 43);
-            return canvas.toDataURL().split(',')[1];
-        }""")
-        self.page.locator("#prescriptionFile").set_input_files({
-            "name": "document.png", "mimeType": "image/png", "buffer": base64.b64decode(image),
-        })
-        expect(self.page.locator("#prescriptionDoctorName")).to_have_text("Nguyễn Minh An")
-        expect(self.page.locator("#prescriptionSignature")).to_have_text("Có dấu hiệu chữ ký")
-        expect(self.page.locator("#prescriptionRedStamp")).to_have_text("Có dấu hiệu dấu đỏ")
-        expect(self.page.locator("#prescriptionMedicines li")).to_have_text(["Paracetamol 500mg"])
-        self.assertEqual(self.page.evaluate("window.prescriptionOcrPasses"), 5)
-        self.assertEqual(self.page.evaluate("window.prescriptionOcrOptions.at(-1).tessedit_pageseg_mode"), "7")
-        self.page.locator("#removePrescriptionImage").click()
-        expect(self.page.locator("#prescriptionDocument")).to_be_visible()
-        expect(self.page.locator("#prescriptionDoctorName")).to_have_text("Chưa có ảnh")
-        expect(self.page.locator("#prescriptionSignature")).to_have_text("Chưa có ảnh")
-        expect(self.page.locator("#prescriptionRedStamp")).to_have_text("Chưa có ảnh")
-        expect(self.page.locator(".symptom-widget")).to_have_count(0)
+        panel = self.page.locator("#prescription")
+        expect(panel.get_by_role("heading", name="Đối chiếu đơn thuốc theo mã")).to_be_visible()
+        expect(panel.get_by_role("link", name="Mở Cổng Đơn thuốc Quốc gia")).to_have_attribute(
+            "href", "https://donthuocquocgia.vn/",
+        )
+        expect(panel.locator("#prescriptionDoctorName")).to_have_count(0)
 
     def seed_inventory(self):
         self.page.evaluate("""() => {
@@ -934,44 +904,6 @@ window.Tesseract = {createWorker: async () => ({
         expect(self.page.locator("#prescriptionMedicines li")).to_have_text([
             "Paracetamol 500mg", "Loratadine 10mg", "Vitamin C 500mg"], timeout=90000)
         expect(self.page.locator("#prescriptionButton")).to_be_enabled()
-
-    @unittest.skipUnless(os.environ.get("PRESCRIPTION_OCR_ASSET_DIR"), "Set PRESCRIPTION_OCR_ASSET_DIR to verified CDN engine/language assets")
-    def test_real_ocr_reads_small_prescriber_name_above_bottom_background(self):
-        self.real_ocr = True
-        self.page.locator('[data-tab="prescription"]').click()
-        image = self.page.evaluate("""() => {
-            const canvas = document.createElement('canvas');
-            canvas.width = 956; canvas.height = 1276;
-            const ctx = canvas.getContext('2d');
-            ctx.fillStyle = '#302e30'; ctx.fillRect(0, 0, 956, 1276);
-            ctx.fillStyle = '#f0f0f6'; ctx.fillRect(110, 42, 773, 1015);
-            ctx.fillStyle = '#222'; ctx.font = 'bold 28px Arial';
-            ctx.fillText('ĐƠN THUỐC', 380, 210);
-            ctx.font = '22px Arial';
-            ctx.fillText('1. Paracetamol 500mg', 150, 384);
-            ctx.fillText('2. Loratadine 10mg', 150, 430);
-            ctx.fillText('Ghi chú', 150, 620);
-            ctx.save(); ctx.translate(490, 716); ctx.rotate(0.035);
-            ctx.fillStyle = '#222'; ctx.font = 'bold 17px serif';
-            ctx.fillText('Bác sĩ khám', 112, 0);
-            ctx.strokeStyle = '#a63a4a'; ctx.lineWidth = 2;
-            ctx.strokeRect(0, 5, 280, 72);
-            ctx.fillStyle = '#a63a4a'; ctx.font = 'bold 18px Arial';
-            ctx.fillText('PHÒNG KHÁM KIỂM THỬ', 9, 30);
-            ctx.strokeStyle = '#3f5598'; ctx.beginPath();
-            ctx.moveTo(52, 39); ctx.lineTo(75, 21); ctx.lineTo(93, 35);
-            ctx.lineTo(113, 23); ctx.lineTo(141, 33); ctx.stroke();
-            ctx.fillStyle = '#222'; ctx.font = 'bold 17px serif';
-            ctx.fillText('PGS.TS Nguyễn Minh An', 57, 95);
-            ctx.restore();
-            ctx.fillStyle = '#555'; ctx.font = 'italic 13px serif';
-            ctx.fillText('Thông tin liên hệ của cơ sở khám bệnh', 212, 1004);
-            return canvas.toDataURL('image/webp', 0.78).split(',')[1];
-        }""")
-        self.page.locator("#prescriptionFile").set_input_files({
-            "name": "prescriber-with-background.webp", "mimeType": "image/webp", "buffer": base64.b64decode(image),
-        })
-        expect(self.page.locator("#prescriptionDoctorName")).to_have_text("Nguyễn Minh An", timeout=90000)
 
     def printed_ocr_sample(self, labels, difficult=False, document_noise=False, signature_noise=False):
         self.real_ocr = True

@@ -1,5 +1,3 @@
-import { findDoctorName, inspectPrescriptionMarks, readPrescriberLine } from './prescription-document.js?v=document-review-6';
-
 // OCR runs in the browser. Only the engine/language files are downloaded; the image stays local.
 const CDN = "https://cdn.jsdelivr.net/npm/";
 let libraryPromise;
@@ -569,23 +567,14 @@ function abortable(promise, signal) {
   });
 }
 
-function removeRedInk(context) {
-  const image = context.getImageData(0, 0, context.canvas.width, context.canvas.height);
-  for (let i = 0; i < image.data.length; i += 4) {
-    const r = image.data[i], g = image.data[i + 1], b = image.data[i + 2];
-    if (r > g + 24 && r > b + 15) image.data.fill(255, i, i + 3);
-  }
-  context.putImageData(image, 0, 0);
-}
-
-export async function readPrescriptionImage(file, { signal, onProgress = () => {}, onText = () => {}, onDocument = () => {} }) {
+export async function readPrescriptionImage(file, { signal, onProgress = () => {}, onText = () => {} }) {
   const timeoutSignal = AbortSignal.timeout(90000);
   const operation = AbortSignal.any([...(signal ? [signal] : []), timeoutSignal]);
   let worker;
   let finished = false;
   let images;
   let pass = 0;
-  const totalPasses = 7;
+  const totalPasses = 5;
   let reportedProgress = 0;
   const progress = value => {
     reportedProgress = Math.max(reportedProgress, Math.min(1, value));
@@ -639,62 +628,6 @@ export async function readPrescriptionImage(file, { signal, onProgress = () => {
         pass++;
       }
     }
-    const canvas = document.createElement('canvas');
-    const scale = Math.min(1, 800 / Math.max(images.natural.width, images.natural.height));
-    canvas.width = Math.max(1, Math.round(images.natural.width * scale));
-    canvas.height = Math.max(1, Math.round(images.natural.height * scale));
-    const context = canvas.getContext('2d');
-    context.drawImage(images.natural, 0, 0, canvas.width, canvas.height);
-    const { signature, redStamp, stampBounds } = inspectPrescriptionMarks(
-      context.getImageData(0, 0, canvas.width, canvas.height),
-    );
-    const scaleX = images.natural.width / canvas.width;
-    const scaleY = images.natural.height / canvas.height;
-    canvas.width = canvas.height = 1;
-    const documentText = reading => reading.text || sourceLines(reading).map(line => line.text).join('\n');
-    const documentReadings = readings.slice(0, variants.length).map(documentText);
-    let doctorName = findDoctorName(documentReadings);
-    if (redStamp || (!doctorName && /(?:b[aá]c\s+s[iĩ]|\bpgs\b)/iu.test(documentReadings.join(' ')))) {
-      operation.throwIfAborted();
-      const image = images.natural;
-      // Background below the sheet can place its footer well above the bottom of the photo.
-      const top = Math.floor(image.height * 0.55);
-      const footerHeight = image.height - top;
-      // Enlarge the small printed line while bounding canvas size on phones.
-      const zoom = Math.min(1.5, 3000 / image.width);
-      canvas.width = Math.round(image.width * zoom);
-      canvas.height = Math.max(1, Math.round(footerHeight * zoom));
-      context.drawImage(image, 0, top, image.width, footerHeight, 0, 0, canvas.width, canvas.height);
-      // Drop red ink in the footer so the printed name stands out beneath the stamp.
-      removeRedInk(context);
-      try {
-        const footerReading = (await recognize(canvas, '11')).data;
-        // The footer contains the prescriber field and is read at higher scale.
-        doctorName = findDoctorName([documentText(footerReading)]) || doctorName;
-        if (!doctorName && stampBounds) {
-          const stampWidth = stampBounds.right - stampBounds.left + 1;
-          const stampHeight = stampBounds.bottom - stampBounds.top + 1;
-          const cropLeft = Math.max(0, Math.floor((stampBounds.left - stampWidth * 0.25) * scaleX));
-          const cropRight = Math.min(image.width, Math.ceil((stampBounds.right + stampWidth * 0.25) * scaleX));
-          const cropTop = Math.max(0, Math.floor((stampBounds.bottom - stampHeight * 0.1) * scaleY));
-          const cropBottom = Math.min(image.height, Math.ceil((stampBounds.bottom + stampHeight * 0.9) * scaleY));
-          const cropWidth = cropRight - cropLeft, cropHeight = cropBottom - cropTop;
-          const detailZoom = Math.min(2.5, 2200 / cropWidth);
-          canvas.width = Math.round(cropWidth * detailZoom);
-          canvas.height = Math.max(1, Math.round(cropHeight * detailZoom));
-          context.drawImage(image, cropLeft, cropTop, cropWidth, cropHeight, 0, 0, canvas.width, canvas.height);
-          removeRedInk(context);
-          const detail = (await recognize(canvas, '7')).data;
-          doctorName = readPrescriberLine(documentText(detail), detail.confidence);
-        }
-      } catch {
-        // Keep the completed medicine reading if the optional footer pass fails.
-        signal?.throwIfAborted();
-      } finally {
-        canvas.width = canvas.height = 1;
-      }
-    }
-    onDocument({ doctorName, signature, redStamp });
     progress(1);
     return selectPrescriptionReadings(readings);
   } finally {

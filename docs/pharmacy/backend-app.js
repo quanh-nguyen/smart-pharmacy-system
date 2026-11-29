@@ -1,5 +1,5 @@
 import { apiRequest, getSession, signIn, signOut } from '../api-client.js';
-import { installStyles, submitForm } from '../api-ui.js';
+import { escapeHtml, installStyles, submitForm } from '../api-ui.js';
 import { renderSalesHistory } from './sales-history.js';
 
 installStyles();
@@ -16,12 +16,56 @@ document.body.innerHTML = `<main class="api-page">
 <label>Quận / huyện<input name="district" maxlength="100"></label><label>Điện thoại liên hệ<input name="phone" type="tel" maxlength="20" required></label>
 <label>Vĩ độ<input name="lat" type="number" step="any" min="-90" max="90" required></label><label>Kinh độ<input name="lng" type="number" step="any" min="-180" max="180" required></label>
 <label>Giờ mở cửa<input name="opening_time" type="time"></label><label>Giờ đóng cửa<input name="closing_time" type="time"></label>
-<small class="full">Hai ô giờ để trống nghĩa là nhà thuốc mở cửa cả ngày.</small></form></section><section><h2>Lịch sử bán thuốc</h2><div id="salesHistory" aria-live="polite"></div><nav id="salesHistoryNav" class="sales-history-nav" aria-label="Trang lịch sử bán thuốc" hidden>
+<small class="full">Hai ô giờ để trống nghĩa là nhà thuốc mở cửa cả ngày.</small></form>
+<div id="nationalLookup" hidden>
+  <h3>Đối chiếu đơn thuốc theo mã</h3>
+  <form id="nationalLookupForm">
+    <label>Mã đơn thuốc điện tử
+      <input name="code" required minlength="14" maxlength="14" pattern="[A-Za-z0-9]{12}-[CcNnHhYy]" autocapitalize="off" autocomplete="off" spellcheck="false">
+    </label>
+    <div><button type="submit">Tra cứu đơn thuốc</button></div>
+  </form>
+  <p id="nationalLookupStatus" role="status"></p>
+  <div id="nationalLookupResult"></div>
+</div></section><section><h2>Lịch sử bán thuốc</h2><div id="salesHistory" aria-live="polite"></div><nav id="salesHistoryNav" class="sales-history-nav" aria-label="Trang lịch sử bán thuốc" hidden>
 <button id="salesPrevious" type="button">Trang trước</button><button id="salesNext" type="button">Trang sau</button></nav></section></div></main>`;
 const $ = selector => document.querySelector(selector);
 const status = $('#status');
 let salesPage = 1;
 let salesRequest = 0;
+
+function clearNationalLookup() {
+  $('#nationalLookupForm').reset();
+  $('#nationalLookupStatus').textContent = '';
+  $('#nationalLookupResult').replaceChildren();
+  $('#nationalLookup').hidden = true;
+}
+
+$('#nationalLookupForm').onsubmit = event => {
+  const lookupStatus = $('#nationalLookupStatus');
+  const result = $('#nationalLookupResult');
+  const ownerId = getSession()?.user?.id;
+  return submitForm(event, async ({ code }) => {
+    lookupStatus.textContent = 'Đang tra cứu…';
+    result.replaceChildren();
+    try {
+      const { data } = await apiRequest('/api/owner/national-prescriptions/lookup', {
+        method: 'POST',
+        body: { code: code.trim() },
+      });
+      if ($('#nationalLookup').hidden || getSession()?.user?.id !== ownerId) return;
+      lookupStatus.textContent = 'Đã tìm thấy đơn trên Cổng Đơn thuốc Quốc gia.';
+      result.innerHTML = `<dl>
+        <dt>Mã đơn</dt><dd>${escapeHtml(data.code)}</dd>
+        <dt>Bác sĩ kê đơn</dt><dd>${escapeHtml(data.prescriber || 'Chưa có thông tin')}</dd>
+        <dt>Cơ sở khám chữa bệnh</dt><dd>${escapeHtml(data.facility || 'Chưa có thông tin')}</dd>
+        <dt>Ngày kê đơn</dt><dd>${escapeHtml(data.prescribedAt || 'Chưa có thông tin')}</dd>
+      </dl>${data.medicines.length ? `<h4>Thuốc được kê</h4><ul>${data.medicines.map(name => `<li>${escapeHtml(name)}</li>`).join('')}</ul>` : ''}`;
+    } catch (error) {
+      if (!$('#nationalLookup').hidden && getSession()?.user?.id === ownerId) lookupStatus.textContent = error.message;
+    }
+  }, lookupStatus);
+};
 
 $('#salesPrevious').onclick = () => loadSalesHistory(salesPage - 1);
 $('#salesNext').onclick = () => loadSalesHistory(salesPage + 1);
@@ -30,10 +74,11 @@ $('#ownerAuthForm').onsubmit = event => submitForm(event, async values => {
  if (data.user?.role !== 'PHARMACY') { await signOut(); throw new Error('Hãy dùng tài khoản chủ nhà thuốc.'); }
  event.target.reset(); await openWorkspace();
 }, status);
-$('#logout').onclick = async () => { salesRequest++; $('#salesHistory').replaceChildren(); $('#salesHistoryNav').hidden = true; try { await signOut(); } catch (error) { status.textContent = error.message; } $('#auth').classList.remove('hidden'); $('#workspace').classList.add('hidden'); $('#logout').classList.add('hidden'); };
+$('#logout').onclick = async () => { clearNationalLookup(); salesRequest++; $('#salesHistory').replaceChildren(); $('#salesHistoryNav').hidden = true; try { await signOut(); } catch (error) { status.textContent = error.message; } $('#auth').classList.remove('hidden'); $('#workspace').classList.add('hidden'); $('#logout').classList.add('hidden'); };
 async function openWorkspace() { await apiRequest('/api/v1/me'); $('#auth').classList.add('hidden'); $('#workspace').classList.remove('hidden'); $('#logout').classList.remove('hidden'); await reload(); }
 async function reload() {
  const { pharmacy } = await apiRequest('/api/owner/workspace');
+ $('#nationalLookup').hidden = pharmacy?.verification_status !== 'approved';
  status.textContent = pharmacy ? `Đang xem hồ sơ ${pharmacy.name}.` : 'Tài khoản này chưa được liên kết với nhà thuốc.';
  $('#verification').textContent = ({ approved: 'Đã được duyệt', pending: 'Đang chờ duyệt', rejected: 'Hồ sơ bị từ chối; hãy cập nhật và liên hệ quản trị viên.' })[pharmacy?.verification_status] || 'Chưa có hồ sơ';
  const form = $('#profileForm');

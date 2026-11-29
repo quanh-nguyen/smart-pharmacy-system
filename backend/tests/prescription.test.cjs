@@ -535,9 +535,3 @@ test('advice appended after the amount does not remove the actual medicine', asy
     {name:'Vitamin C',strength:'500mg'},{name:'Grandaxin',strength:'50mg'},
   ]);
 });
-
-test('doctor name extraction rejects incomplete OCR fragments', async () => {
-  const { findDoctorName } = await import(pathToFileURL(require.resolve('../../docs/prescription-document.js')).href);
-  assert.equal(findDoctorName(['Bác sĩ khám: Ngư Hữu', 'PGS.TS Ngư Hữu']), '');
-  assert.equal(findDoctorName(['PGS.TS Nguyễn Hữu Sáu']), 'Nguyễn Hữu Sáu');
-});
