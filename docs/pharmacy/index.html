@@ -92,10 +92,9 @@
     <p>Đơn demo được lưu trên trình duyệt này.</p>
     <form id="createDemoOrderForm" class="form-grid">
       <div class="field full"><label for="demoOrderCustomer">Tên khách hàng (tùy chọn)</label><input id="demoOrderCustomer" name="customer" maxlength="100" autocomplete="off"></div>
-      <div class="field full"><label for="demoOrderProduct">Tên thuốc hoặc sản phẩm</label><input id="demoOrderProduct" name="product" maxlength="150" required autofocus></div>
-      <div class="field"><label for="demoOrderQuantity">Số lượng</label><input id="demoOrderQuantity" name="quantity" type="number" min="1" max="9999" step="1" value="1" required></div>
-      <div class="field"><label for="demoOrderUnitPrice">Đơn giá (đ)</label><input id="demoOrderUnitPrice" name="unitPrice" type="number" min="0" max="999999999" step="1" required></div>
-      <div class="full">Tổng tiền <output id="demoOrderTotal" for="demoOrderQuantity demoOrderUnitPrice"></output></div>
+      <div class="full create-order-items" id="demoOrderItems"></div>
+      <div class="full"><button type="button" class="button button-ghost" id="addDemoOrderItem">Thêm sản phẩm</button></div>
+      <div class="full">Tổng tiền <output id="demoOrderTotal"></output></div>
       <p class="full" id="demoOrderResult" role="status"></p>
       <div class="full create-order-actions">
         <button type="button" class="button button-ghost" id="closeDemoOrderButton">Đóng</button>
@@ -103,5 +102,14 @@
       </div>
     </form>
   </dialog>
+  <template id="demoOrderItemTemplate">
+    <fieldset class="form-grid create-order-item">
+      <legend></legend>
+      <label class="field full">Tên thuốc hoặc sản phẩm<input name="product" maxlength="150" required></label>
+      <label class="field">Số lượng<input name="quantity" type="number" min="1" max="9999" step="1" value="1" required></label>
+      <label class="field">Đơn giá (đ)<input name="unitPrice" type="number" min="0" max="999999999" step="1" required></label>
+      <div class="full"><button type="button" class="button button-ghost" data-remove-item>Xóa sản phẩm</button></div>
+    </fieldset>
+  </template>
 </body>
 </html>

@@ -44,3 +44,7 @@
 .create-order-dialog [role="status"] { margin: 0; overflow-wrap: anywhere; }
 .create-order-dialog [role="status"]:empty { display: none; }
 .create-order-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.create-order-items { display: grid; gap: 10px; }
+.create-order-item { min-width: 0; margin: 0; padding: 10px; border: 1px solid #dce6f4; border-radius: 9px; }
+.create-order-item legend { padding: 0 4px; font-weight: 600; }
+.create-order-item [hidden] { display: none; }
