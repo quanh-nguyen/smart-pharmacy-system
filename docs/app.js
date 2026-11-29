@@ -1,5 +1,5 @@
 import { invoiceData, listDemoOrders, watchDemoOrders } from './messaging-demo/workflow.js';
-import { installCustomerDemoFlow } from './messaging-demo/customer-flow.js';
+import { installCustomerDemoFlow } from './messaging-demo/customer-flow.js?v=history-invoice-3';
 import { mountMessaging } from './messaging.js';
 import { getMedicineOrders, renderOwnerOnlineOrders, startOwnerOrderWatch, stopOwnerOrderWatch } from "./medicine-order.js";
 import { fetchRoadDistances, fetchRoadRoute } from "./routing.js";
@@ -497,7 +497,7 @@ addListener(document.querySelector("#customerOrderHistory"), "click", (event) =>
   const issued = listDemoOrders('customer', activeCustomer?.email).find(order =>
     order.id === button.dataset.customerInvoice && order.state === 'issued');
   if (issued) {
-    document.dispatchEvent(new CustomEvent('demo-customer-view-invoice', { detail: issued.id }));
+    refreshCustomerDemoOrders?.openInvoice(issued.id);
     return;
   }
   const order = getCheckoutOrders(activeCustomer?.email).find((item) => item.id === button.dataset.customerInvoice);

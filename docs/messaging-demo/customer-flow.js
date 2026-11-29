@@ -89,14 +89,15 @@ export function installCustomerDemoFlow(getEmail) {
     renderOrders();
     orderDialog.showModal();
   };
-  document.addEventListener('demo-customer-view-invoice', event => {
-    const order = listDemoOrders('customer', getEmail()).find(item => item.id === event.detail && item.state === 'issued');
+  refreshOrders.openInvoice = id => {
+    const order = listDemoOrders('customer', getEmail()).find(item => item.id === id && item.state === 'issued');
     if (!order) return;
+    status.textContent = '';
     renderOrders();
     invoice.innerHTML = invoiceMarkup(invoiceData(order));
     if (!orderDialog.open) orderDialog.showModal();
     invoice.scrollIntoView({ block: 'nearest' });
-  });
+  };
   orderList.onclick = event => {
     const confirm = event.target.closest('[data-confirm-order]');
     const view = event.target.closest('[data-view-invoice]');
