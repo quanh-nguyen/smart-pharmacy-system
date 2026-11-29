@@ -1,3 +1,4 @@
+import { mountMessaging } from './messaging.js';
 import { getMedicineOrders, renderOwnerOnlineOrders, startOwnerOrderWatch, stopOwnerOrderWatch } from "./medicine-order.js";
 import { fetchRoadDistances, fetchRoadRoute } from "./routing.js";
 import { demoOrigin, demoPharmacies, openPharmacyOrder, openCheckoutHistory, getCheckoutOrders, showInvoice } from "./checkout.js";
@@ -5,7 +6,7 @@ import { demoOrigin, demoPharmacies, openPharmacyOrder, openCheckoutHistory, get
 import { apiEnabled, apiRequest, getSession, saveSession, signIn, signOut } from "./api-client.js";
 import { renderApiHistory } from "./customer-api.js";
 import { boundsContain, findPharmacyCatalog, getMapCoordinates, getSearchBounds, prefetchPharmacyCatalog, validBounds } from "./pharmacy-catalog.js";
-import { findElectronicPrescriptionCodes, matchesMedicine, medicineLabel, parseMedicineList, readPrescriptionImage } from "./prescription.js?v=national-prescription-3";
+import { findElectronicPrescriptionCodes, matchesMedicine, medicineLabel, parseMedicineList, readPrescriptionImage } from "./prescription.js?v=pharmacy-messaging-1";
 
 let mapResultsVersion = 0;
 let routeRequestVersion = 0;
@@ -1206,7 +1207,9 @@ addListener(document.querySelector("#searchRadius"), "change", repeatPharmacySea
 addListener(pharmacyList, "click", (event) => {
   const chatButton = event.target.closest("[data-chat-pharmacy]");
   if (chatButton) {
-    openDemoChat(chatButton.dataset.chatName || "Nhà thuốc", chatButton.dataset.chatAddress || "");
+    const name = chatButton.dataset.chatName || "Nhà thuốc";
+    if (apiEnabled) openCustomerMessages(name);
+    else openDemoChat(name, chatButton.dataset.chatAddress || "");
     return;
   }
   const button = event.target.closest("[data-pharmacy-search-action]");
@@ -2029,8 +2032,10 @@ function submitDemoMessage(event) {
   demoReplyTimers.set(conversation.id, timer);
 }
 const messengerForm = document.querySelector("#messengerDemoForm");
-if (messengerForm) messengerForm.addEventListener("submit", submitDemoMessage);
-updateMessengerUnread();
+if (!apiEnabled && messengerForm) {
+  messengerForm.addEventListener("submit", submitDemoMessage);
+  updateMessengerUnread();
+}
 
 async function renderMapPharmacies(items, mode, origin = null, updatedAt = null, resolveRoad = true) {
   items = items.map(item => ({ ...item, id: item.id || `${item.name}|${item.lat},${item.lon}` }));
@@ -2248,16 +2253,36 @@ if (apiEnabled) {
   });
 }
 
+let closeCustomerMessages;
+function openCustomerMessages(search = "") {
+  if (getSession()?.user?.role !== 'CUSTOMER') {
+    openAuth("login");
+    return;
+  }
+  const dialog = document.querySelector("#customerMessagingDialog");
+  closeCustomerMessages?.();
+  if (!dialog.open) dialog.showModal();
+  const items = search && document.querySelector("#prescription").classList.contains("active") &&
+    confirmPrescriptionMedicines.checked ? parseMedicineList(medicineInput.value).map(medicineLabel) : [];
+  const draft = items.length ? `Xin chào, nhà thuốc có các thuốc sau không? ${items.join(", ")}` : "";
+  closeCustomerMessages = mountMessaging(document.querySelector("#customerMessaging"), { role: 'customer', search, draft });
+}
+document.querySelector("#customerMessagingDialog").addEventListener("close", () => {
+  closeCustomerMessages?.();
+  closeCustomerMessages = undefined;
+});
+
 // Global inbox launcher: customers can open the Messenger inbox without first selecting a pharmacy.
 const messengerLauncher = document.querySelector("#messengerLauncher");
 if (messengerLauncher) messengerLauncher.addEventListener("click", () => {
+  if (apiEnabled) return openCustomerMessages();
   const dialog = document.querySelector("#messengerDemoDialog");
   if (dialog && !dialog.open) dialog.showModal();
   renderDemoConversationList();
 });
 
 window.addEventListener("storage", event => {
-  if (event.key === "smartPharmacyMessengerDemo_v2") {
+  if (!apiEnabled && event.key === "smartPharmacyMessengerDemo_v2") {
     updateMessengerUnread();
     const dialog = document.querySelector("#messengerDemoDialog");
     if (dialog?.open && activeDemoConversationId) { const c = getActiveDemoConversation(); if (c) renderDemoMessages(c); }

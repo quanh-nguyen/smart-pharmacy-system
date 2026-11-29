@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <link rel="stylesheet" href="./style.css?v=national-prescription-3" />
+    <link rel="stylesheet" href="./style.css?v=pharmacy-messaging-1" />
     <link rel="stylesheet" href="./search-enhancements.css" />
     <link rel="stylesheet" href="./checkout.css" />
     <link rel="stylesheet" href="./api-workspace.css" />
@@ -387,6 +387,10 @@
       <div id="checkoutHistoryList"></div>
     </dialog>
 
+    <dialog class="pm-dialog" id="customerMessagingDialog" aria-label="Tin nhắn nhà thuốc">
+      <form method="dialog"><button type="submit">Đóng</button></form>
+      <div id="customerMessaging"></div>
+    </dialog>
     <dialog class="messenger-dialog" id="messengerDemoDialog" aria-labelledby="messengerDemoTitle">
       <div class="messenger-shell">
         <aside class="messenger-inbox" aria-label="Danh sách hội thoại">
@@ -414,6 +418,6 @@
     <script src="./runtime-config.js"></script>
     <script src="./test-accounts.js"></script>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script type="module" src="./app.js?v=national-prescription-3"></script>
+    <script type="module" src="./app.js?v=pharmacy-messaging-1"></script>
   </body>
 </html>

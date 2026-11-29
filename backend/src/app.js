@@ -31,6 +31,7 @@ function createApp({ redisClient = null } = {}) {
         res.status(ready ? 200 : 503).json({ success: ready, status: ready ? 'ready' : 'not_ready' });
       });
       app.use('/api', require('./routes'));
+      app.use('/api/messaging', require('./messaging'));
       app.use('/api/pharmacies', require('../catalog/src/modules/pharmacies/pharmacies.routes'));
       app.use('/api/admin/pharmacies', require('../catalog/src/modules/pharmacies/pharmacies.admin.routes'));
       app.use('/api/medicines', require('../catalog/src/modules/medicines/medicines.routes'));

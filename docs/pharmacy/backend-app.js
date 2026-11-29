@@ -1,3 +1,4 @@
+import { mountMessaging } from '../messaging.js';
 import { apiRequest, getSession, signIn, signOut } from '../api-client.js';
 import { escapeHtml, installStyles, submitForm } from '../api-ui.js';
 import { renderSalesHistory } from './sales-history.js';
@@ -36,12 +37,13 @@ document.body.innerHTML = `<main class="api-page">
   </form>
   <p id="nationalLookupStatus" role="status"></p>
   <div id="nationalLookupResult"></div>
-</div></section><section><h2>Lịch sử bán thuốc</h2><div id="salesHistory" aria-live="polite"></div><nav id="salesHistoryNav" class="sales-history-nav" aria-label="Trang lịch sử bán thuốc" hidden>
+</div></section><section id="ownerMessagingSection" hidden><h2>Hộp thư nhà thuốc</h2><div id="ownerMessaging"></div></section><section><h2>Lịch sử bán thuốc</h2><div id="salesHistory" aria-live="polite"></div><nav id="salesHistoryNav" class="sales-history-nav" aria-label="Trang lịch sử bán thuốc" hidden>
 <button id="salesPrevious" type="button">Trang trước</button><button id="salesNext" type="button">Trang sau</button></nav></section></div></main>`;
 const $ = selector => document.querySelector(selector);
 const status = $('#status');
 let salesPage = 1;
 let salesRequest = 0;
+let closeOwnerMessages;
 
 let lookupRevision = 0;
 let imageReader;
@@ -159,11 +161,14 @@ $('#ownerAuthForm').onsubmit = event => submitForm(event, async values => {
  if (data.user?.role !== 'PHARMACY') { await signOut(); throw new Error('Hãy dùng tài khoản chủ nhà thuốc.'); }
  event.target.reset(); await openWorkspace();
 }, status);
-$('#logout').onclick = async () => { clearNationalLookup(); salesRequest++; $('#salesHistory').replaceChildren(); $('#salesHistoryNav').hidden = true; try { await signOut(); } catch (error) { status.textContent = error.message; } $('#auth').classList.remove('hidden'); $('#workspace').classList.add('hidden'); $('#logout').classList.add('hidden'); };
+$('#logout').onclick = async () => { closeOwnerMessages?.(); closeOwnerMessages = undefined; $('#ownerMessagingSection').hidden = true; clearNationalLookup(); salesRequest++; $('#salesHistory').replaceChildren(); $('#salesHistoryNav').hidden = true; try { await signOut(); } catch (error) { status.textContent = error.message; } $('#auth').classList.remove('hidden'); $('#workspace').classList.add('hidden'); $('#logout').classList.add('hidden'); };
 async function openWorkspace() { await apiRequest('/api/v1/me'); $('#auth').classList.add('hidden'); $('#workspace').classList.remove('hidden'); $('#logout').classList.remove('hidden'); await reload(); }
 async function reload() {
  const { pharmacy } = await apiRequest('/api/owner/workspace');
- $('#nationalLookup').hidden = pharmacy?.verification_status !== 'approved';
+ const approved = pharmacy?.verification_status === 'approved';
+ $('#nationalLookup').hidden = !approved;
+ $('#ownerMessagingSection').hidden = !approved;
+ if (approved && !closeOwnerMessages) closeOwnerMessages = mountMessaging($('#ownerMessaging'), { role: 'pharmacy' });
  status.textContent = pharmacy ? `Đang xem hồ sơ ${pharmacy.name}.` : 'Tài khoản này chưa được liên kết với nhà thuốc.';
  $('#verification').textContent = ({ approved: 'Đã được duyệt', pending: 'Đang chờ duyệt', rejected: 'Hồ sơ bị từ chối; hãy cập nhật và liên hệ quản trị viên.' })[pharmacy?.verification_status] || 'Chưa có hồ sơ';
  const form = $('#profileForm');

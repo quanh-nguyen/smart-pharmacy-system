@@ -1,0 +1,39 @@
+.pharmacy-messaging { color: #172b46; }
+.pm-toolbar, .pharmacy-messaging [data-find], .pharmacy-messaging [data-compose] {
+  display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-bottom: 12px;
+}
+.pm-toolbar { align-items: center; justify-content: space-between; }
+.pm-toolbar h2 { margin: 0; }
+.pharmacy-messaging label { display: grid; gap: 5px; flex: 1; }
+.pharmacy-messaging input, .pharmacy-messaging textarea {
+  font: inherit; width: 100%; padding: 10px; border: 1px solid #c8d6e5; border-radius: 8px;
+}
+.pharmacy-messaging textarea { resize: vertical; }
+.pharmacy-messaging button {
+  border: 0; border-radius: 8px; padding: 9px 13px; background: #225cb7; color: white; cursor: pointer;
+}
+.pharmacy-messaging button:disabled { opacity: .55; }
+.pm-layout {
+  display: grid; grid-template-columns: minmax(120px, 1fr) minmax(0, 2fr);
+  border: 1px solid #dbe5f0; border-radius: 12px; overflow: hidden;
+}
+.pm-conversations { padding: 9px; background: #f6f9fd; max-height: 420px; overflow: auto; }
+.pharmacy-messaging .pm-contact {
+  display: grid; width: 100%; margin: 0 0 5px; gap: 4px; text-align: left; background: white; color: #16365e;
+}
+.pharmacy-messaging .pm-contact[aria-pressed="true"] { background: #d9e9ff; }
+.pm-contact small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pm-thread { padding: 12px; min-width: 0; }
+.pm-thread h3 { margin: 0 0 10px; font-size: 1rem; }
+.pm-messages { display: flex; flex-direction: column; gap: 9px; height: 260px; overflow: auto; margin: 8px 0 12px; }
+.pm-message { align-self: flex-start; max-width: 85%; padding: 8px 11px; border-radius: 10px; background: #edf2f8; overflow-wrap: anywhere; white-space: pre-wrap; }
+.pm-message.pm-own { align-self: flex-end; background: #dcecff; }
+.pm-message time { display: block; margin-top: 4px; color: #576a83; font-size: .7rem; }
+.pharmacy-messaging [hidden] { display: none !important; }
+.pm-dialog { width: min(850px, calc(100% - 24px)); max-height: calc(100dvh - 24px); border: 0; border-radius: 14px; padding: 18px; }
+.pm-dialog::backdrop { background: #172b4680; }
+.pm-dialog > form { display: flex; justify-content: flex-end; margin-bottom: 6px; }
+@media (max-width: 550px) {
+  .pm-layout { grid-template-columns: 1fr; }
+  .pm-conversations { max-height: 126px; }
+}
