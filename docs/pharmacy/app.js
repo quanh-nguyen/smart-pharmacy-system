@@ -1,3 +1,5 @@
+import { mountMessaging } from '../messaging.js';
+import { demoRequest } from '../messaging-demo/demo-data.js';
 import { getCompletedMedicineSales } from '../medicine-order.js';
 import { renderSalesHistory } from './sales-history.js';
 
@@ -34,17 +36,28 @@ import { renderSalesHistory } from './sales-history.js';
     renderSalesHistory($('#salesHistory'), getCompletedMedicineSales(readOwnerProfile()));
   }
 
-  document.querySelectorAll('.nav-item').forEach(button => button.addEventListener('click', () => {
-    document.querySelectorAll('.nav-item').forEach(item => {
+  let demoInboxMounted = false;
+  const viewTitles = {
+    profile: 'Thông tin nhà thuốc',
+    history: 'Lịch sử bán thuốc',
+    inbox: 'Hộp thư nhà thuốc',
+  };
+
+  document.querySelectorAll('.nav-item[data-view]').forEach(button => button.addEventListener('click', () => {
+    document.querySelectorAll('.nav-item[data-view]').forEach(item => {
       item.classList.toggle('active', item === button);
       if (item === button) item.setAttribute('aria-current', 'page');
       else item.removeAttribute('aria-current');
     });
     const view = button.dataset.view;
     document.querySelectorAll('.view').forEach(section => section.classList.toggle('active', section.id === `view-${view}`));
-    $('#pageTitle').textContent = view === 'profile' ? 'Thông tin nhà thuốc' : 'Lịch sử bán thuốc';
+    $('#pageTitle').textContent = viewTitles[view];
     if (view === 'profile') setTimeout(() => map?.invalidateSize(), 100);
-    else refreshSalesHistory();
+    if (view === 'history') refreshSalesHistory();
+    if (view === 'inbox' && !demoInboxMounted) {
+      mountMessaging($('#ownerDemoInbox'), { role: 'pharmacy', request: demoRequest('pharmacy') });
+      demoInboxMounted = true;
+    }
   }));
   window.addEventListener('storage',e=>{if(e.key===KEYS.submissions){const p=readOwnerProfile();if(p.id){const found=read(KEYS.submissions,[]).find(x=>x.id===p.id);if(found)$('#profileStatus').textContent=found.verification||'Chờ Admin duyệt'}}});
   switchAuth('login');const session=read(KEYS.session,null),account=session&&read(KEYS.accounts,[]).find(a=>a.email===session.email);if(account)showWorkspace(account);

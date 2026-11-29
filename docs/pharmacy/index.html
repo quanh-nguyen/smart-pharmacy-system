@@ -42,6 +42,8 @@
       <nav class="side-nav" aria-label="Điều hướng quản lý">
         <button type="button" class="nav-item active" data-view="profile" aria-current="page"><span class="nav-icon" aria-hidden="true">⌂</span>Thông tin nhà thuốc</button>
         <button type="button" class="nav-item" data-view="history"><span class="nav-icon" aria-hidden="true">▤</span>Lịch sử bán thuốc</button>
+        <button type="button" class="nav-item" data-view="inbox"><span class="nav-icon" aria-hidden="true">✉</span>Hộp thư nhà thuốc</button>
+        <a class="nav-item" href="../messaging-demo/#sellerOrders"><span class="nav-icon" aria-hidden="true">▤</span>Đơn hàng và hóa đơn demo</a>
       </nav>
       <div class="sidebar-bottom">
         <div class="local-note"><span class="note-dot"></span><div><strong>Bản giao diện thử nghiệm</strong><small>Dữ liệu lưu trên trình duyệt này</small></div></div>
@@ -73,6 +75,12 @@
         <div class="content-card profile-card">
           <p>Đơn demo đã giao thành công được lưu trên trình duyệt này.</p>
           <div id="salesHistory" aria-live="polite"></div>
+        </div>
+      </section>
+      <section class="view" id="view-inbox">
+        <div class="content-card profile-card">
+          <p>Hội thoại mẫu để thử gửi và xem tin nhắn trên trang này.</p>
+          <div id="ownerDemoInbox"></div>
         </div>
       </section>
     </main>
