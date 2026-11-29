@@ -1,3 +1,4 @@
+import { invoiceData, listDemoOrders, watchDemoOrders } from './messaging-demo/workflow.js';
 import { installCustomerDemoFlow } from './messaging-demo/customer-flow.js';
 import { mountMessaging } from './messaging.js';
 import { getMedicineOrders, renderOwnerOnlineOrders, startOwnerOrderWatch, stopOwnerOrderWatch } from "./medicine-order.js";
@@ -448,14 +449,25 @@ function renderCustomerHistory() {
       date: new Date(order.createdAt).toLocaleString("vi-VN"), checkoutOrder: order,
     }));
   } catch { /* Checkout history shows its own storage error. */ }
+  let issuedOrders = [];
+  try {
+    issuedOrders = listDemoOrders('customer', email).filter(order => order.state === 'issued').map(order => ({
+      ...order,
+      pharmacyName: order.pharmacy?.name || 'Nhà thuốc',
+      medicine: order.items.map(item => `${item.product} × ${item.quantity}`).join(', '),
+      status: 'Đã xác nhận · Demo',
+      date: new Date(order.confirmedAt || order.createdAt).toLocaleString('vi-VN'),
+      issuedInvoice: true,
+    }));
+  } catch {}
   const ownerOrders = Object.values(allData)
     .flatMap((ownerData) => (ownerData.orders || []).map((order) => ({ ...order, pharmacyName: ownerData.pharmacy?.name || "Nhà thuốc" })))
     .filter((order) => String(order.customerEmail || "").toLowerCase() === email || (name && normalizeText(order.customer || "") === name));
-  const orders = [...ownerOrders, ...checkoutOrders]
+  const orders = [...issuedOrders, ...ownerOrders, ...checkoutOrders]
     .sort((a, b) => new Date(b.createdAt || b.date || 0) - new Date(a.createdAt || a.date || 0));
   document.querySelector("#customerHistoryCount").textContent = `${orders.length} đơn`;
   document.querySelector("#customerOrderHistory").innerHTML = orders.length ? orders.map((order) => `
-    <article class="customer-order-card"><div class="customer-order-top"><strong>Đơn thuốc #${escapeHtml(order.id)}</strong><span class="order-status">${escapeHtml(order.status || "Đang xử lý")}</span></div><p><strong>Nhà thuốc:</strong> ${escapeHtml(order.pharmacyName)}</p><p><strong>Thuốc:</strong> ${escapeHtml(order.medicine || "Chưa có thông tin")}${order.quantity ? ` · Số lượng: ${escapeHtml(order.quantity)}` : ""}</p><div class="customer-order-bottom"><span>${escapeHtml(order.date || order.createdAt || "Chưa có ngày")}</span><strong>${Number(order.total || 0).toLocaleString("vi-VN")} VNĐ</strong>${order.checkoutOrder ? `<button class="row-action" type="button" data-customer-invoice="${escapeHtml(order.id)}">Xem hóa đơn</button>` : ""}</div></article>
+    <article class="customer-order-card"><div class="customer-order-top"><strong>Đơn thuốc #${escapeHtml(order.id)}</strong><span class="order-status">${escapeHtml(order.status || "Đang xử lý")}</span></div><p><strong>Nhà thuốc:</strong> ${escapeHtml(order.pharmacyName)}</p><p><strong>Thuốc:</strong> ${escapeHtml(order.medicine || "Chưa có thông tin")}${order.quantity ? ` · Số lượng: ${escapeHtml(order.quantity)}` : ""}</p><div class="customer-order-bottom"><span>${escapeHtml(order.date || order.createdAt || "Chưa có ngày")}</span><strong>${Number(order.total || 0).toLocaleString("vi-VN")} VNĐ</strong>${(order.checkoutOrder || order.issuedInvoice) ? `<button class="row-action" type="button" data-customer-invoice="${escapeHtml(order.id)}">Xem hóa đơn</button>` : ""}</div></article>
   `).join("") : '<div class="customer-history-empty"><span>▤</span><h3>Chưa có lịch sử đơn thuốc</h3><p>Các đơn được ghi nhận bằng đúng email hoặc họ tên của bạn sẽ xuất hiện tại đây.</p></div>';
 }
 
@@ -482,9 +494,16 @@ addListener(document.querySelector("#checkoutHistoryButton"), "click", () => ope
 addListener(document.querySelector("#customerOrderHistory"), "click", (event) => {
   const button = event.target.closest("[data-customer-invoice]");
   if (!button) return;
+  const issued = listDemoOrders('customer', activeCustomer?.email).find(order =>
+    order.id === button.dataset.customerInvoice && order.state === 'issued');
+  if (issued) {
+    document.dispatchEvent(new CustomEvent('demo-customer-view-invoice', { detail: issued.id }));
+    return;
+  }
   const order = getCheckoutOrders(activeCustomer?.email).find((item) => item.id === button.dataset.customerInvoice);
   if (order) showInvoice(order);
 });
+watchDemoOrders(() => { if (activeCustomer && !apiEnabled) renderCustomerHistory(); });
 addListener(document, "pharmacy-order-created", () => { if (activeCustomer) renderCustomerHistory(); });
 addListener(document, "pharmacy-order-updated", () => { if (activeCustomer) renderCustomerHistory(); });
 
