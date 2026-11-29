@@ -94,6 +94,17 @@
     <p id="createDemoOrderHint">Đơn demo được lưu trên trình duyệt sau khi bạn xác nhận.</p>
     <form id="createDemoOrderForm" class="form-grid">
       <div class="field full"><label for="demoOrderCustomer">Tên khách hàng (tùy chọn)</label><input id="demoOrderCustomer" name="customer" maxlength="100" autocomplete="off"></div>
+      <div class="field full">
+        <label for="demoOrderFulfillment">Hình thức nhận hàng</label>
+        <select id="demoOrderFulfillment" name="fulfillment">
+          <option value="pickup">Nhận tại nhà thuốc</option>
+          <option value="delivery">Giao tận nơi</option>
+        </select>
+      </div>
+      <div class="field full" id="demoOrderAddressField" hidden>
+        <label for="demoOrderAddress">Địa chỉ giao hàng</label>
+        <input id="demoOrderAddress" name="deliveryAddress" maxlength="300" autocomplete="street-address" disabled>
+      </div>
       <div class="full create-order-items" id="demoOrderItems"></div>
       <div class="full"><button type="button" class="button button-ghost" id="addDemoOrderItem">Thêm sản phẩm</button></div>
       <div class="full">Tổng tiền <output id="demoOrderTotal"></output></div>

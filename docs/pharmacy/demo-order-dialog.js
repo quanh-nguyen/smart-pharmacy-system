@@ -16,6 +16,8 @@ export function installDemoOrderDialog({ getOwnerEmail, getPharmacy, onConfirmed
   const reviewStatus = document.querySelector('#reviewDemoOrderStatus');
   const invoice = document.querySelector('#viewDemoInvoice');
   const history = document.querySelector('#manualOrderHistory');
+  const addressField = document.querySelector('#demoOrderAddressField');
+  const fulfillmentLabel = method => method === 'delivery' ? 'Giao tận nơi' : 'Nhận tại nhà thuốc';
   let draft = null;
 
   function showStage(stage) {
@@ -50,9 +52,11 @@ export function installDemoOrderDialog({ getOwnerEmail, getPharmacy, onConfirmed
         if (!button || getOwnerEmail() !== ownerEmail || dialog.open) return;
         const order = orders[Number(button.dataset.invoiceIndex)];
         const pharmacy = order.pharmacy || { name: 'Nhà thuốc', address: '' };
+        const fulfillment = order.fulfillment === 'delivery' ? 'delivery' : 'pickup';
         document.querySelector('#demoSavedInvoiceContent').innerHTML = invoiceMarkup({
-          ...order, pharmacy, customer: order.customer || 'Khách lẻ', fulfillment: 'pickup',
-          address: pharmacy.address, isDemo: true, status: 'Đã xác nhận · Demo', paymentStatus: 'Chưa thanh toán',
+          ...order, pharmacy, customer: order.customer || 'Khách lẻ', fulfillment,
+          address: fulfillment === 'delivery' ? order.address : pharmacy.address,
+          isDemo: true, status: 'Đã xác nhận · Demo', paymentStatus: 'Chưa thanh toán', paymentInstruction: '',
           items: itemsOf(order).map(item => ({
             name: item.product, quantity: item.quantity, price: item.unitPrice, total: item.quantity * item.unitPrice,
           })),
@@ -108,8 +112,16 @@ export function installDemoOrderDialog({ getOwnerEmail, getPharmacy, onConfirmed
     return row.querySelector('[name=product]');
   }
 
+  function updateAddressField() {
+    const delivery = form.elements.fulfillment.value === 'delivery';
+    addressField.hidden = !delivery;
+    form.elements.deliveryAddress.disabled = !delivery;
+    form.elements.deliveryAddress.required = delivery;
+  }
+
   function resetForm() {
     form.reset();
+    updateAddressField();
     itemList.replaceChildren();
     return addItem();
   }
@@ -164,6 +176,7 @@ export function installDemoOrderDialog({ getOwnerEmail, getPharmacy, onConfirmed
     }
   };
   form.addEventListener('input', updateTotal);
+  form.elements.fulfillment.addEventListener('change', updateAddressField);
   form.onsubmit = event => {
     event.preventDefault();
     const ownerEmail = getOwnerEmail();
@@ -178,18 +191,29 @@ export function installDemoOrderDialog({ getOwnerEmail, getPharmacy, onConfirmed
       result.textContent = 'Tổng tiền vượt mức có thể lưu.';
       return;
     }
+    const fulfillment = form.elements.fulfillment.value;
+    const deliveryAddress = form.elements.deliveryAddress.value.trim();
+    if (fulfillment === 'delivery' && !deliveryAddress) {
+      result.textContent = 'Hãy nhập địa chỉ giao hàng.';
+      form.elements.deliveryAddress.focus();
+      return;
+    }
     const profile = getPharmacy();
     draft = {
       id: `DH-DEMO-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
       ownerEmail,
       customer: form.elements.customer.value.trim(),
       pharmacy: { name: profile.name || 'Nhà thuốc', address: profile.address || '' },
+      fulfillment,
+      address: fulfillment === 'delivery' ? deliveryAddress : profile.address || '',
       items, total, createdAt: new Date().toISOString(),
     };
     reviewStatus.textContent = '';
     document.querySelector('#reviewDemoOrderContent').innerHTML = `
       <div class="order-review-info"><div><strong>Nhà thuốc</strong><p>${esc(draft.pharmacy.name)}</p><p>${esc(draft.pharmacy.address)}</p></div>
-        <div><strong>Khách hàng</strong><p>${esc(draft.customer || 'Khách lẻ')}</p></div></div>
+        <div><strong>Khách hàng</strong><p>${esc(draft.customer || 'Khách lẻ')}</p></div>
+        <div><strong>Hình thức nhận hàng</strong><p>${fulfillmentLabel(draft.fulfillment)}</p>
+          ${draft.fulfillment === 'delivery' ? `<p>${esc(draft.address)}</p>` : ''}</div></div>
       <div class="order-review-table"><table><thead><tr>
         <th scope="col">Sản phẩm</th><th scope="col">Số lượng</th><th scope="col">Đơn giá</th><th scope="col">Thành tiền</th>
       </tr></thead><tbody>${items.map(item => `<tr>
