@@ -9,11 +9,12 @@ function createApp({ redisClient = null } = {}) {
     helmetOptions: {
       // The existing Leaflet frontend loads public fonts, tiles and map services.
       contentSecurityPolicy: { directives: {
-        'script-src': ["'self'", 'https://unpkg.com'],
+        'script-src': ["'self'", "'wasm-unsafe-eval'", 'https://unpkg.com', 'https://cdn.jsdelivr.net'],
+        'worker-src': ["'self'", 'blob:'],
         'style-src': ["'self'", "'unsafe-inline'", 'https://unpkg.com', 'https://fonts.googleapis.com'],
         'font-src': ["'self'", 'https://fonts.gstatic.com'],
         'img-src': ["'self'", 'data:', 'blob:', 'https:'],
-        'connect-src': ["'self'", 'https://*.tile.openstreetmap.org', 'https://overpass-api.de',
+        'connect-src': ["'self'", 'https://cdn.jsdelivr.net', 'https://*.tile.openstreetmap.org', 'https://overpass-api.de',
           'https://overpass.private.coffee', 'https://nominatim.openstreetmap.org', 'https://router.project-osrm.org'],
         'upgrade-insecure-requests': process.env.NODE_ENV === 'production' ? [] : null,
       } },
@@ -30,6 +31,7 @@ function createApp({ redisClient = null } = {}) {
         res.status(ready ? 200 : 503).json({ success: ready, status: ready ? 'ready' : 'not_ready' });
       });
       app.use('/api', require('./routes'));
+      app.use('/api/messaging', require('./messaging'));
       app.use('/api/pharmacies', require('../catalog/src/modules/pharmacies/pharmacies.routes'));
       app.use('/api/admin/pharmacies', require('../catalog/src/modules/pharmacies/pharmacies.admin.routes'));
       app.use('/api/medicines', require('../catalog/src/modules/medicines/medicines.routes'));

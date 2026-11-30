@@ -19,7 +19,7 @@ async function migrate() {
     }
   }
   await require('../auth/src/scripts/migrate').migrate();
-  for (const file of ['002_catalog.sql', '003_operations.sql', '004_business_users_view.sql']) {
+  for (const file of ['002_catalog.sql', '003_operations.sql', '004_business_users_view.sql', '005_messaging.sql']) {
     const ddl = await fs.readFile(path.join(__dirname, '../sql', file), 'utf8');
     const statements = ddl.replace(/^\s*--.*$/gm, '').split(';').map(s => s.trim()).filter(Boolean);
     for (const sql of statements) await db.queryRaw(sql);

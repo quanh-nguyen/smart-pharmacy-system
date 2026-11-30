@@ -98,7 +98,7 @@ class PharmacySearchTests(unittest.TestCase):
         self.real_ocr = False
         self.ocr_confidence = 95
         self.ocr_readings = None
-        self.api_stock = None
+        self.api_enabled = False
         self.stock_requests = []
         self.context.route("**/*", self.route)
         self.page.goto(self.base, wait_until="networkidle")
@@ -121,14 +121,11 @@ class PharmacySearchTests(unittest.TestCase):
 
     def route(self, route):
         url = route.request.url
-        if url == self.base + "/runtime-config.js" and self.api_stock is not None:
+        if url == self.base + "/runtime-config.js" and self.api_enabled:
             route.fulfill(body='window.SMART_PHARMACY_CONFIG = {apiBaseUrl: ""};', content_type="text/javascript")
         elif url == self.base + "/api/search/pharmacies":
-            body = route.request.post_data_json
-            self.stock_requests.append(body)
-            # Deliberately paginate one row at a time to catch clients returning just the first page.
-            page = body["page"]
-            route.fulfill(json={"data": self.api_stock[page - 1:page], "pagination": {"total": len(self.api_stock)}})
+            self.stock_requests.append(route.request.post_data_json)
+            route.fulfill(json={"data": [], "pagination": {"total": 0}})
         elif url.startswith("https://cdn.jsdelivr.net/npm/"):
             if self.real_ocr:
                 asset = Path(os.environ["PRESCRIPTION_OCR_ASSET_DIR"]) / url.rsplit("/", 1)[1]
@@ -651,6 +648,22 @@ window.Tesseract = {createWorker: async () => ({
             "buffer": base64.b64decode(image),
         })
 
+    def test_prescription_panel_reports_missing_code_after_reading_image(self):
+        self.page.locator('[data-tab="prescription"]').click()
+        result = self.page.locator("#prescriptionComparisonStatus")
+        expect(result).to_be_hidden()
+        self.upload_prescription()
+        expect(result).to_have_text("Không tìm thấy mã đơn thuốc điện tử trong ảnh.")
+        self.page.locator("#removePrescriptionImage").click()
+        expect(result).to_be_hidden()
+
+    def test_prescription_panel_distinguishes_readable_code_from_national_lookup(self):
+        self.ocr_text = "ĐƠN THUỐC\nMã đơn: 12345abc1234 – C\n1. Paracetamol 500mg"
+        self.upload_prescription()
+        expect(self.page.locator("#prescriptionComparisonStatus")).to_contain_text(
+            "Đã đọc được mã đơn thuốc điện tử.",
+        )
+
     def seed_inventory(self):
         self.page.evaluate("""() => {
             const medicines = [{name:'Paracetamol 500mg', quantity:10}, {name:'Vitamin C 500mg', quantity:10}];
@@ -664,41 +677,36 @@ window.Tesseract = {createWorker: async () => ({
             }));
         }""")
 
-    def test_prescription_requires_review_and_matches_all_medicines_in_stock(self):
+    def test_prescription_panel_finds_nearby_pharmacies_without_a_prescription(self):
         self.seed_inventory()
-        self.upload_prescription()
-        expect(self.page.locator("#prescriptionMedicines li")).to_have_text(["Paracetamol 500mg", "Vitamin C 500mg"])
-        expect(self.page.locator("#prescriptionButton")).to_be_disabled()
-        self.assertEqual(self.page.evaluate("window.locationRequests"), 0)
-        self.page.locator("#confirmPrescriptionMedicines").check()
+        first, *others = self.payload["elements"]
+        self.payload = {"elements": [{**first, "tags": {**first["tags"], "phone": "0901234567"}}, *others]}
+        self.page.locator('[data-tab="prescription"]').click()
+        expect(self.page.locator("#medicineInput")).to_have_value("")
+        expect(self.page.locator("#confirmPrescriptionMedicines")).to_be_disabled()
         self.page.locator("#prescriptionButton").click()
-        self.completed(1)
-        expect(self.page.locator("#pharmacyList h3")).to_have_text("Nhà thuốc đủ thuốc")
-        expect(self.page.locator(".stock-match")).to_contain_text("Paracetamol 500mg, Vitamin C 500mg")
-        self.assertEqual(self.requests, [])  # An OSM proximity query cannot verify medicine availability.
-        self.page.locator("#searchRadius").select_option("5000")
-        self.completed(2)
+        self.completed()
+        expect(self.page.locator("#pharmacyList h3")).to_have_text([
+            "Nhà thuốc gần nhất", "Nhà thuốc trong tòa nhà", "Nhà thuốc thứ ba",
+        ])
+        expect(self.page.locator(".stock-match")).to_have_count(0)
+        expect(self.page.locator('#pharmacyList a[href^="tel:"]')).to_have_count(0)
+        expect(self.page.locator("#pharmacyList .contact-chat")).to_have_count(3)
+        self.assertTrue(self.requests)
+        self.assertEqual(self.stock_requests, [])
         self.page.locator("#medicineInput").fill("Loratadine 10mg")
-        expect(self.page.locator("#confirmPrescriptionMedicines")).not_to_be_checked()
-        expect(self.page.locator("#prescriptionButton")).to_be_disabled()
-        expect(self.page.locator("#results")).to_be_hidden()
+        expect(self.page.locator("#results")).to_be_visible()
 
-    def test_unreadable_or_failed_ocr_never_enables_search_from_image_alone(self):
+    def test_nearby_search_still_works_after_failed_ocr(self):
         self.ocr_text = "ĐƠN THUỐC\nHọ tên: Nguyễn Văn A"
         self.upload_prescription()
         expect(self.page.locator("#prescriptionOcrStatus")).to_have_attribute("data-state", "error")
-        expect(self.page.locator("#prescriptionButton")).to_be_disabled()
         expect(self.page.locator("#prescriptionMedicines li")).to_have_count(0)
         self.page.evaluate("window.failPrescriptionOcr = true")
         self.page.locator("#retryPrescriptionOcr").click()
         expect(self.page.locator("#prescriptionOcrStatus")).to_contain_text("Không đọc được ảnh")
-        expect(self.page.locator("#prescriptionButton")).to_be_disabled()
-        # Manual entry still works after OCR failure; unknown inventory is not presented as matching stock.
-        self.page.locator("#medicineInput").fill("Paracetamol 500mg")
-        self.page.locator("#confirmPrescriptionMedicines").check()
         self.page.locator("#prescriptionButton").click()
-        self.completed(0)
-        expect(self.page.locator("#status")).to_contain_text("chưa khai báo tồn kho")
+        self.completed()
 
     def test_uncertain_ocr_rows_are_marked_for_review_and_cleaned_before_search(self):
         self.ocr_confidence = 58
@@ -707,7 +715,7 @@ window.Tesseract = {createWorker: async () => ({
         expect(self.page.locator("#prescriptionMedicines .needs-review")).to_have_count(2)
         expect(self.page.locator("#medicineInput")).to_have_value("Baciamin Plus 1tỉCFU\nPROHEPATIS 200mg")
         expect(self.page.locator("#prescriptionOcrStatus")).to_contain_text("2 dòng chưa chắc chắn")
-        expect(self.page.locator("#prescriptionButton")).to_be_disabled()
+        expect(self.page.locator("#prescriptionButton")).to_be_enabled()
         self.page.locator("#medicineInput").fill("Baciamin Plus 1tỉCFU\nPROHEPATIS 100mg")
         expect(self.page.locator("#prescriptionMedicines .needs-review")).to_have_count(1)
 
@@ -721,7 +729,7 @@ window.Tesseract = {createWorker: async () => ({
         expect(self.page.locator('#medicineInput')).to_have_value('Paracetamol 500mg\nLoratadine 10mg\nVitamin C 500mg\nMetformin 500mg')
         expect(self.page.locator('#prescriptionMedicines li')).to_have_count(4)
         expect(self.page.locator('#prescriptionMedicines .needs-review')).to_have_count(1)
-        expect(self.page.locator('#prescriptionButton')).to_be_disabled()
+        expect(self.page.locator('#prescriptionButton')).to_be_enabled()
 
     def test_full_ocr_text_and_original_image_are_available_for_review_and_cleared_on_removal(self):
         self.ocr_text = 'ĐƠN THUỐC\nHọ tên: Bệnh nhân kiểm thử\n1. Paracetamol 500mg\n3. Loratadine 10mg'
@@ -737,8 +745,7 @@ window.Tesseract = {createWorker: async () => ({
         expect(self.page.locator('#prescriptionRawText')).to_have_value('')
         expect(self.page.locator('#openPrescriptionImage')).to_be_hidden()
 
-    def test_ocr_filters_document_noise_before_display_and_stock_search(self):
-        self.seed_inventory()
+    def test_ocr_filters_document_noise_before_display_for_review(self):
         self.ocr_confidence = 58
         self.ocr_text = '''1. LL SỞ Y TẾ TP.HỒ CHÍ MINH SỐ hồ sơ: 70180.140717744 955
 2. PON THUOC
@@ -757,10 +764,6 @@ window.Tesseract = {createWorker: async () => ({
         expect(self.page.locator('#prescriptionRawDetails')).not_to_have_attribute('open','')
         self.page.locator('#prescriptionRawDetails summary').click()
         self.assertIn('78 Đường Giải Phóng', self.page.locator('#prescriptionRawText').input_value())
-        self.page.locator('#confirmPrescriptionMedicines').check()
-        self.page.locator('#prescriptionButton').click()
-        self.completed(1)
-        expect(self.page.locator('#pharmacyList h3')).to_have_text('Nhà thuốc đủ thuốc')
 
     def test_document_only_image_does_not_offer_noise_as_medicines(self):
         self.ocr_text = '1. PON THUOC\n78 Đường Giải Phóng, Phương Mai, Đống Đa, Hà Nội\n2. Thứ 7\n3. Số hồ sơ: 70180140717744'
@@ -768,34 +771,26 @@ window.Tesseract = {createWorker: async () => ({
         expect(self.page.locator('#prescriptionOcrStatus')).to_have_attribute('data-state','error')
         expect(self.page.locator('#prescriptionMedicines li')).to_have_count(0)
         expect(self.page.locator('#medicineInput')).to_have_value('')
-        expect(self.page.locator('#prescriptionButton')).to_be_disabled()
+        expect(self.page.locator('#prescriptionButton')).to_be_enabled()
         expect(self.page.locator('#prescriptionRawDetails')).to_be_visible()
 
-    def test_date_signature_and_prose_are_removed_before_display_and_stock_search(self):
+    def test_date_signature_and_prose_are_removed_before_display_for_review(self):
         labels=['Clealine 50mg','Ozapex 5mg','Devodil 50mg','Grandaxin 50mg','Ganlotus','Pengatin']
         self.ocr_text='\n'.join(f'{index+1}. {label}' for index,label in enumerate(labels))+'\n7. Eres ơi b5G\n8. Hồ Nội, Ngày 09 Thing 10 Nom 2021'
-        self.page.evaluate("""labels=>localStorage.setItem('smartPharmacyOwnerData',JSON.stringify({full:{
-            pharmacy:{name:'Nhà thuốc đủ 6 thuốc',address:'Hà Nội',latitude:21.029,longitude:105.834},
-            medicines:labels.map(name=>({name,quantity:10}))
-        }}))""",labels)
         self.upload_prescription()
         expect(self.page.locator('#medicineInput')).to_have_value('\n'.join(labels))
         expect(self.page.locator('#prescriptionMedicines li')).to_have_text(labels)
         expect(self.page.locator('#prescriptionRawDetails')).not_to_have_attribute('open','')
         self.page.locator('#prescriptionRawDetails summary').click()
         self.assertIn('Hồ Nội, Ngày 09 Thing 10 Nom 2021',self.page.locator('#prescriptionRawText').input_value())
-        self.page.locator('#confirmPrescriptionMedicines').check()
-        self.page.locator('#prescriptionButton').click()
-        self.completed(1)
-        expect(self.page.locator('#pharmacyList h3')).to_have_text('Nhà thuốc đủ 6 thuốc')
 
-    def test_city_and_date_only_ocr_does_not_enable_medicine_search(self):
+    def test_city_and_date_only_ocr_does_not_create_a_medicine_list(self):
         self.ocr_text='1. Hồ Nội, Ngày 09 Thing 10 Nom 2021\n2. Eres oi b5G'
         self.upload_prescription()
         expect(self.page.locator('#prescriptionOcrStatus')).to_have_attribute('data-state','error')
         expect(self.page.locator('#medicineInput')).to_have_value('')
         expect(self.page.locator('#prescriptionMedicines li')).to_have_count(0)
-        expect(self.page.locator('#prescriptionButton')).to_be_disabled()
+        expect(self.page.locator('#prescriptionButton')).to_be_enabled()
 
     def test_printed_prescription_layouts_are_filtered_without_losing_kdnt_medicines(self):
         fixtures=json.loads((ROOT.parent/'tests/fixtures/printed-prescription-layouts.json').read_text())
@@ -806,7 +801,7 @@ window.Tesseract = {createWorker: async () => ({
                 self.upload_prescription()
                 expect(self.page.locator('#medicineInput')).to_have_value('\n'.join(fixture['expected']))
                 expect(self.page.locator('#prescriptionMedicines li')).to_have_count(len(fixture['expected']))
-                expect(self.page.locator('#prescriptionButton')).to_be_disabled()
+                expect(self.page.locator('#prescriptionButton')).to_be_enabled()
 
     def test_medicine_region_is_read_again_to_recover_rows_missing_from_whole_page(self):
         fixture=json.loads((ROOT.parent/'tests/fixtures/printed-prescription-layouts.json').read_text())[1]
@@ -821,7 +816,7 @@ window.Tesseract = {createWorker: async () => ({
         self.assertIsNone(options[0].get('rectangle'))
         self.assertGreater(options[3]['rectangle']['top'],0)
         self.assertLess(options[3]['rectangle']['height'],900)
-        expect(self.page.locator('#prescriptionButton')).to_be_disabled()
+        expect(self.page.locator('#prescriptionButton')).to_be_enabled()
 
     def test_remove_image_during_ocr_discards_late_results_and_allows_same_file(self):
         self.page.evaluate("""() => {
@@ -838,7 +833,7 @@ window.Tesseract = {createWorker: async () => ({
         expect(self.page.locator("#medicineInput")).to_have_value("")
         expect(self.page.locator("#prescriptionMedicines li")).to_have_count(0)
         expect(self.page.locator('#prescriptionRawDetails')).to_be_hidden()
-        expect(self.page.locator("#prescriptionButton")).to_be_disabled()
+        expect(self.page.locator("#prescriptionButton")).to_be_enabled()
         self.assertTrue(self.page.evaluate("window.revokedPrescriptionImage.startsWith('blob:')"))
         self.page.evaluate("window.holdPrescriptionOcr = false")
         self.upload_prescription()
@@ -846,25 +841,20 @@ window.Tesseract = {createWorker: async () => ({
         self.page.locator("#confirmPrescriptionMedicines").check()
         self.page.locator("#removePrescriptionImage").click()
         expect(self.page.locator("#confirmPrescriptionMedicines")).not_to_be_checked()
-        expect(self.page.locator("#prescriptionButton")).to_be_disabled()
+        expect(self.page.locator("#prescriptionButton")).to_be_enabled()
 
-    def test_prescription_search_fetches_all_api_pages_and_checks_strength(self):
-        def store(name, strength):
-            return {"name": name, "address": "Hà Nội", "lat": 21.029, "lng": 105.834, "distance_m": 110,
-                    "items": [{"available": [{"name": "Paracetamol", "strength": strength, "quantity": 5},
-                                              {"name": "Vitamin C", "strength": "500mg", "quantity": 5}]}]}
-        self.api_stock = [store("Sai hàm lượng", "250mg"), store("Đủ thuốc từ API", "500mg")]
+    def test_checked_prescription_can_prefill_chat_without_requesting_availability(self):
+        self.api_enabled = True
         self.page.reload(wait_until="networkidle")
         self.upload_prescription()
-        expect(self.page.locator("#prescriptionMedicines li")).to_have_count(2)
         self.page.locator("#confirmPrescriptionMedicines").check()
         self.page.locator("#prescriptionButton").click()
-        self.completed(1)
-        expect(self.page.locator("#pharmacyList h3")).to_have_text("Đủ thuốc từ API")
-        self.assertEqual([body["page"] for body in self.stock_requests], [1, 2])
-        self.assertEqual(self.stock_requests[0]["medicine_names"], ["Paracetamol", "Vitamin C"])
-        self.assertTrue(self.stock_requests[0]["require_all"])
-        self.assertEqual(self.stock_requests[0]["radius_km"], 3)
+        self.completed()
+        self.assertEqual(self.stock_requests, [])
+        self.page.locator("#pharmacyList .contact-chat").first.click()
+        expect(self.page.locator("#messengerDemoInput")).to_have_value(
+            "Xin chào, nhà thuốc có các thuốc sau không? Paracetamol 500mg, Vitamin C 500mg"
+        )
 
     def name_search_payload(self):
         self.payload = {"elements": [
@@ -924,7 +914,7 @@ window.Tesseract = {createWorker: async () => ({
             "name": "real-prescription.png", "mimeType": "image/png", "buffer": base64.b64decode(image)})
         expect(self.page.locator("#prescriptionMedicines li")).to_have_text([
             "Paracetamol 500mg", "Loratadine 10mg", "Vitamin C 500mg"], timeout=90000)
-        expect(self.page.locator("#prescriptionButton")).to_be_disabled()
+        expect(self.page.locator("#prescriptionButton")).to_be_enabled()
 
     def printed_ocr_sample(self, labels, difficult=False, document_noise=False, signature_noise=False):
         self.real_ocr = True
@@ -967,7 +957,7 @@ window.Tesseract = {createWorker: async () => ({
         actual=self.page.locator('#medicineInput').input_value()
         self.assertEqual(self.page.locator('#prescriptionMedicines li').count(),len(labels),actual)
         self.assertEqual([re.sub(r'\s+',' ',line).lower() for line in actual.splitlines()],[label.lower() for label in labels],actual)
-        expect(self.page.locator('#prescriptionButton')).to_be_disabled()
+        expect(self.page.locator('#prescriptionButton')).to_be_enabled()
         self.assertEqual(self.page.evaluate('window.locationRequests'),0)
 
     @unittest.skipUnless(os.environ.get("PRESCRIPTION_OCR_ASSET_DIR"), "Set PRESCRIPTION_OCR_ASSET_DIR to verified CDN engine/language assets")
@@ -1029,7 +1019,7 @@ window.Tesseract = {createWorker: async () => ({
                 self.assertEqual(len(actual.splitlines()),len(fixture['expected']),actual+'\n\n'+raw)
                 self.assertEqual([line.lower() for line in actual.splitlines()],[line.lower() for line in fixture['expected']],actual)
                 self.assertIn('Lần đọc 5',self.page.locator('#prescriptionRawText').input_value())
-                expect(self.page.locator('#prescriptionButton')).to_be_disabled()
+                expect(self.page.locator('#prescriptionButton')).to_be_enabled()
 
     @unittest.skipUnless(os.environ.get("PRESCRIPTION_OCR_ASSET_DIR"), "Set PRESCRIPTION_OCR_ASSET_DIR to verified CDN engine/language assets")
     def test_real_ocr_recovers_tilted_low_contrast_rows_and_flags_ambiguous_name(self):

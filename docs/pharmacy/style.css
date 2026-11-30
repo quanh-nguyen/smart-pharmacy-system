@@ -28,5 +28,49 @@
 .auth-back{display:inline-block;margin-top:20px;color:var(--blue);font-size:11px;font-weight:600}
 .logout-button{padding:9px 11px;font-size:10px}
 @media(max-width:480px){.auth-card{padding:24px 20px}.auth-card h1{font-size:22px}.logout-button{padding:8px;font-size:9px}}
-/* Inventory and online-order modules are intentionally retired: this workspace manages pharmacy contact details only. */
 #view-medicines, #view-orders, #medicineModal { display: none !important; }
+
+.sales-history { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.sales-history li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; padding: 14px 0; border-bottom: 1px solid #dbe3ed; overflow-wrap: anywhere; }
+.sales-history li:last-child { border-bottom: 0; }
+.sales-history li > strong:last-child { margin-inline-start: auto; }
+.sales-history-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
+.create-order-dialog { width: min(850px, calc(100% - 24px)); max-height: calc(100dvh - 24px); padding: 20px; border: 1px solid #e3e9f1; border-radius: 14px; color: #172b46; }
+.create-order-dialog::backdrop { background: #172b4680; }
+.create-order-dialog h2 { margin: 0; font-size: 1.25rem; }
+.create-order-dialog > p { margin: 8px 0 16px; }
+.create-order-dialog output { margin-inline-start: 8px; font-weight: 700; }
+.create-order-dialog [role="status"] { margin: 0; overflow-wrap: anywhere; }
+.create-order-dialog [role="status"]:empty { display: none; }
+.create-order-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.create-order-items { display: grid; gap: 10px; }
+.create-order-item { min-width: 0; margin: 0; padding: 10px; border: 1px solid #dce6f4; border-radius: 9px; }
+.create-order-item legend { padding: 0 4px; font-weight: 600; }
+.create-order-item [hidden] { display: none; }
+.create-order-dialog [hidden] { display: none !important; }
+.create-order-dialog .full { grid-column: 1 / -1; }
+.create-order-dialog .create-order-item { grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)); }
+.create-order-dialog .create-order-item .field.full { grid-column: auto; }
+.create-order-dialog .create-order-item .field { min-width: 0; }
+.create-order-dialog .create-order-actions { padding-top: 14px; border-top: 1px solid #e3e9f1; }
+.create-order-dialog .order-review-info, .create-order-dialog .invoice-top, .create-order-dialog .invoice-customer {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 16px 0;
+}
+.create-order-dialog .order-review-info p, .create-order-dialog .invoice-sheet p { margin: 5px 0; overflow-wrap: anywhere; }
+.create-order-dialog .order-review-table, .create-order-dialog .invoice-table-wrap { overflow-x: auto; }
+.create-order-dialog table { width: 100%; min-width: 360px; border-collapse: collapse; }
+.create-order-dialog th, .create-order-dialog td { padding: 10px 8px; border-bottom: 1px solid #e3e9f1; text-align: right; }
+.create-order-dialog th { background: #eef4fb; color: #234565; }
+.create-order-dialog th:first-child, .create-order-dialog td:first-child { text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.create-order-dialog .order-review-total { text-align: right; margin: 16px 0; }
+.create-order-dialog .order-review-total strong { color: #225cb7; margin-inline-start: 12px; }
+.create-order-dialog .invoice-totals { margin: 14px 0 14px auto; max-width: 320px; }
+.create-order-dialog .invoice-totals > div { display: flex; justify-content: space-between; gap: 12px; margin-top: 5px; }
+.create-order-dialog .invoice-footnote { padding: 10px 0; color: #526781; font-size: .85rem; }
+#manualOrderHistory { margin-bottom: 20px; }
+@media (max-width: 560px) {
+  .create-order-dialog .create-order-item { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .create-order-dialog .create-order-item .field.full { grid-column: 1 / -1; }
+  .create-order-dialog .create-order-actions { flex-wrap: wrap; }
+}

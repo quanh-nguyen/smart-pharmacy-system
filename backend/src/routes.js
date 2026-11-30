@@ -1,6 +1,8 @@
 const express = require('express');
 const { authenticate, authorize } = require('./identity');
 const User = require('../auth/src/models/User');
+const ApiError = require('../auth/src/utils/ApiError');
+const { lookupNationalPrescription } = require('./national-prescriptions');
 const { pool } = require('../catalog/src/config/db');
 
 const router = express.Router();
@@ -11,12 +13,23 @@ router.get('/v1/me', authenticate, async (req, res) => {
 
 router.get('/owner/workspace', authenticate, authorize('pharmacy'), async (req, res) => {
   const [stores] = await pool.query('SELECT id FROM pharmacies WHERE owner_id = ? AND is_active = 1', [req.user.id]);
-  if (!stores.length) return res.json({ pharmacy: null, inventory: [] });
-  const pharmacy = await require('../catalog/src/modules/pharmacies/pharmacies.service').getById(stores[0].id);
-  const [inventory] = await pool.query(`SELECT m.id AS medicine_id, m.name, m.category, m.unit,
-    m.strength, m.is_prescription, i.quantity, i.price FROM inventory i
-    JOIN medicines m ON m.id = i.medicine_id WHERE i.pharmacy_id = ? AND m.is_active = 1 ORDER BY m.name`, [pharmacy.id]);
-  res.json({ pharmacy, inventory });
+  const pharmacy = stores.length
+    ? await require('../catalog/src/modules/pharmacies/pharmacies.service').getById(stores[0].id)
+    : null;
+  res.json({ pharmacy });
+});
+
+router.post('/owner/national-prescriptions/lookup', authenticate, authorize('pharmacy'), async (req, res) => {
+  const [stores] = await pool.execute(
+    "SELECT id FROM pharmacies WHERE owner_id = ? AND is_active = 1 AND verification_status = 'approved' LIMIT 1",
+    [req.user.id],
+  );
+  if (!stores.length) throw new ApiError(403, 'Chỉ nhà thuốc đã được duyệt mới có thể tra cứu đơn.');
+  const data = await lookupNationalPrescription(req.body?.code);
+  if (!data) {
+    return res.status(503).json({ success: false, message: 'Máy chủ chưa được cấu hình quyền tra cứu Đơn thuốc Quốc gia.' });
+  }
+  res.json({ success: true, data });
 });
 
 router.get('/admin/accounts', authenticate, authorize('admin'), async (req, res) => {

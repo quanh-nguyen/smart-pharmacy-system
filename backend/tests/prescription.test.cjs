@@ -1,9 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const { pathToFileURL } = require('node:url');
 
-const source = fs.readFileSync(require.resolve('../../docs/prescription.js'), 'utf8');
-const parser = import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
+const parser = import(pathToFileURL(require.resolve('../../docs/prescription.js')).href);
 const printedLayouts = JSON.parse(fs.readFileSync(require.resolve('../../tests/fixtures/printed-prescription-layouts.json'), 'utf8'));
 
 test('OCR extracts medicines and strengths, excluding patient details and dosage instructions', async () => {

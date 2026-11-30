@@ -8,11 +8,12 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <link rel="stylesheet" href="./style.css" />
-    <link rel="stylesheet" href="./search-enhancements.css" />
+    <link rel="stylesheet" href="./style.css?v=stable-search-1" />
     <link rel="stylesheet" href="./checkout.css" />
+    <link rel="stylesheet" href="./messaging-demo/workflow.css" />
     <link rel="stylesheet" href="./api-workspace.css" />
     <link rel="stylesheet" href="./medicine-order.css" />
+    <link rel="stylesheet" href="./search-enhancements.css?v=stable-search-1" />
   </head>
   <body>
     <header>
@@ -23,6 +24,9 @@
           <span class="customer-nav-greeting hidden" id="customerNavGreeting"></span>
           
           <button class="account-nav-button hidden" id="customerHistoryButton" type="button" aria-controls="customerDashboard">Lịch sử đơn thuốc</button>
+          <button class="account-nav-button hidden" id="demoCustomerProfileButton" type="button">Hồ sơ khách hàng</button>
+          <button class="account-nav-button hidden" id="demoCustomerOrdersButton" type="button">Đơn &amp; hóa đơn</button>
+          <button class="account-nav-button hidden" id="demoCustomerFeedbackButton" type="button">Gửi phản hồi</button>
           <button class="account-nav-button" id="customerLoginButton" type="button">Đăng nhập</button>
           <button class="account-nav-button account-nav-primary" id="customerRegisterButton" type="button">Tạo tài khoản</button>
         </div>
@@ -57,7 +61,7 @@
       <section class="container search-section" id="search">
         <div class="tabs">
           <button class="tab active" data-tab="normal">Tìm gần nhất</button>
-          <button class="tab" data-tab="prescription">Tìm theo đơn thuốc</button>
+          <button class="tab" data-tab="prescription">Đơn thuốc và nhà thuốc gần đây</button>
         </div>
 
         <div class="panel active" id="normal">
@@ -82,8 +86,9 @@
 
         <div class="panel" id="prescription">
           <div class="icon">Rx</div>
-          <h2>Tìm nhà thuốc để hỏi về thuốc</h2>
-          <p>Tải ảnh đơn thuốc hoặc nhập tên thuốc để chuẩn bị nội dung hỏi nhà thuốc. Bạn sẽ liên hệ trực tiếp qua điện thoại hoặc tin nhắn.</p>
+          <h2>Tìm nhà thuốc gần bạn</h2>
+          <p>Tìm theo vị trí của bạn. Bạn có thể thêm đơn thuốc để soạn nội dung hỏi nhà thuốc.</p>
+          <button class="primary find-button" id="prescriptionButton" type="button">Tìm nhà thuốc gần đây</button>
           <label class="upload">
             <input type="file" id="prescriptionFile" accept="image/*" />
             <span id="uploadText">Chụp ảnh đơn thuốc</span>
@@ -95,14 +100,14 @@
             <button class="secondary-button hidden" id="retryPrescriptionOcr" type="button">Đọc lại ảnh</button>
           </div>
           <p class="prescription-status" id="prescriptionOcrStatus" role="status" aria-live="polite"></p>
+          <p class="prescription-document" id="prescriptionComparisonStatus" role="status" hidden></p>
           <details class="prescription-raw" id="prescriptionRawDetails" hidden><summary>Xem văn bản đầy đủ từ ảnh</summary><label for="prescriptionRawText">Nội dung chưa lọc để đối chiếu khi cần</label><textarea id="prescriptionRawText" rows="9" readonly spellcheck="false"></textarea></details>
           <div class="divider"><span>hoặc nhập tay</span></div>
           <label class="medicine-list-label" for="medicineInput">Danh sách thuốc (có thể sửa, mỗi thuốc một dòng)</label>
           <textarea id="medicineInput" rows="4" placeholder="Ví dụ: Paracetamol 500mg&#10;Vitamin C 500mg" aria-describedby="prescriptionReviewHint"></textarea>
           <ul class="prescription-medicines" id="prescriptionMedicines" aria-label="Thuốc cần tìm"></ul>
-          <p class="filter-hint" id="prescriptionReviewHint">Kiểm tra tên thuốc và hàm lượng trước khi tìm nhà thuốc. Danh sách này chỉ dùng để soạn tin nhắn hỏi nhà thuốc, không dùng để kiểm tra tồn kho tự động.</p>
+          <p class="filter-hint" id="prescriptionReviewHint">Kiểm tra tên thuốc và hàm lượng trước khi dùng danh sách để soạn tin nhắn.</p>
           <label class="prescription-confirm"><input id="confirmPrescriptionMedicines" type="checkbox" disabled /> Tôi đã kiểm tra danh sách thuốc cần tìm.</label>
-          <button class="primary find-button" id="prescriptionButton" disabled>Tìm nhà thuốc phù hợp</button>
         </div>
 
         <p class="status" id="status" role="status" aria-live="polite"></p>
@@ -294,6 +299,36 @@
       </div>
     </section>
 
+    <dialog class="demo-flow-dialog" id="demoCustomerProfileDialog" aria-labelledby="demoCustomerProfileTitle">
+      <h2 id="demoCustomerProfileTitle">Hồ sơ khách hàng demo</h2>
+      <p>Chỉ nhập dữ liệu mẫu. Hồ sơ được lưu trên trình duyệt này.</p>
+      <form class="demo-flow-form">
+        <label>Số điện thoại<input name="phone" type="tel" maxlength="20"></label>
+        <label>Địa chỉ<input name="address" maxlength="300"></label>
+        <label>Tiền sử bệnh<textarea name="history" maxlength="1000" rows="2"></textarea></label>
+        <label>Dị ứng<textarea name="allergies" maxlength="1000" rows="2"></textarea></label>
+        <label>Email tài khoản chủ nhà thuốc được xem<input name="shareWith" type="email" maxlength="160"></label>
+        <label class="demo-flow-consent"><input name="consent" type="checkbox"> Cho nhà thuốc này xem tiền sử bệnh và dị ứng trong hộp thư demo</label>
+        <p id="demoCustomerProfileStatus" role="status"></p>
+        <div class="demo-flow-actions"><button class="secondary-button" type="button" id="closeDemoCustomerProfile">Đóng</button><button class="primary" type="submit">Lưu hồ sơ</button></div>
+      </form>
+    </dialog>
+    <dialog class="demo-flow-dialog" id="demoCustomerOrdersDialog" aria-labelledby="demoCustomerOrdersTitle">
+      <h2 id="demoCustomerOrdersTitle">Đơn chờ xác nhận và hóa đơn</h2>
+      <p id="demoCustomerOrderStatus" role="status"></p>
+      <div id="demoCustomerOrdersList"></div>
+      <div id="demoCustomerInvoice"></div>
+      <div class="demo-flow-actions"><button class="secondary-button" id="closeDemoCustomerOrders" type="button">Đóng</button></div>
+    </dialog>
+    <dialog class="demo-flow-dialog" id="demoCustomerFeedbackDialog" aria-labelledby="demoCustomerFeedbackTitle">
+      <h2 id="demoCustomerFeedbackTitle">Gửi phản hồi</h2>
+      <form class="demo-flow-form">
+        <label>Nội dung phản hồi<textarea name="body" maxlength="1500" rows="4" required></textarea></label>
+        <p role="status"></p>
+        <div class="demo-flow-actions"><button class="secondary-button" type="button" data-close-feedback>Đóng</button><button class="primary" type="submit">Gửi phản hồi</button></div>
+      </form>
+    </dialog>
+
     <div class="auth-modal hidden" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authTitle">
       <div class="auth-card">
         <button class="auth-close" id="closeAuth" aria-label="Đóng">×</button>
@@ -314,37 +349,6 @@
         </form>
         <p class="auth-demo-hint">Tài khoản dùng thử: <b>test</b> · Mật khẩu: <b>test</b> (dùng được cho cả Khách hàng và Chủ cửa hàng)</p>
         <p class="auth-status" id="authStatus" role="status"></p>
-      </div>
-    </div>
-
-    <div class="symptom-widget">
-      <button class="widget-trigger" id="widgetTrigger">
-        <span>+</span>
-        Bạn cần tìm thuốc cho bệnh gì?
-      </button>
-      <div class="widget-card hidden" id="symptomWidget">
-        <div class="widget-header">
-          <div>
-            <strong>Gợi ý bệnh cơ bản</strong>
-            <small>Chọn triệu chứng của bạn</small>
-          </div>
-          <button id="closeWidget" aria-label="Đóng">×</button>
-        </div>
-        <div class="symptom-list">
-          <button data-symptom="fever">Ốm / sốt nhẹ</button>
-          <button data-symptom="runnyNose">Sổ mũi</button>
-          <button data-symptom="cough">Ho</button>
-          <button data-symptom="soreThroat">Đau họng</button>
-          <button data-symptom="headache">Đau đầu</button>
-        </div>
-        <div class="suggestion hidden" id="suggestion">
-          <strong id="suggestionTitle"></strong>
-          <p id="suggestionText"></p>
-          <button class="primary" id="suggestionButton">Tìm nhà thuốc gần nhất</button>
-        </div>
-        <aside class="warning">
-          <strong>Khuyến cáo:</strong> Đây chỉ là các đơn thuốc cho những bệnh thông thường, nếu có triệu chứng, vui lòng đi khám ở bệnh viện.
-        </aside>
       </div>
     </div>
 
@@ -417,6 +421,10 @@
       <div id="checkoutHistoryList"></div>
     </dialog>
 
+    <dialog class="pm-dialog" id="customerMessagingDialog" aria-label="Tin nhắn nhà thuốc">
+      <form method="dialog"><button type="submit">Đóng</button></form>
+      <div id="customerMessaging"></div>
+    </dialog>
     <dialog class="messenger-dialog" id="messengerDemoDialog" aria-labelledby="messengerDemoTitle">
       <div class="messenger-shell">
         <aside class="messenger-inbox" aria-label="Danh sách hội thoại">
@@ -444,6 +452,6 @@
     <script src="./runtime-config.js"></script>
     <script src="./test-accounts.js"></script>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script type="module" src="./app.js"></script>
+    <script type="module" src="./app.js?v=stable-search-1"></script>
   </body>
 </html>

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Demo nhà thuốc · Tin nhắn, đơn hàng và hóa đơn</title>
+  <link rel="stylesheet" href="../checkout.css">
+  <link rel="stylesheet" href="./demo.css">
+  <script type="module" src="./demo.js"></script>
+  <script type="module" src="./orders-demo.js"></script>
+</head>
+<body>
+  <main>
+    <h1>Demo nhà thuốc</h1>
+    <p>Dữ liệu giả để kiểm tra và chụp màn hình. Tải lại trang sẽ đặt lại dữ liệu.</p>
+    <h2>Đơn hàng và hóa đơn</h2>
+    <div class="demo-panels">
+      <section id="customerOrders" aria-labelledby="customerOrdersTitle">
+        <h3 id="customerOrdersTitle">Đơn hàng của khách</h3>
+        <div id="customerOrderList"></div>
+      </section>
+      <section id="sellerOrders" aria-labelledby="sellerOrdersTitle">
+        <h3 id="sellerOrdersTitle">Đơn hàng của nhà thuốc</h3>
+        <button type="button" class="demo-button" id="addDemoOrder">Tạo đơn mới demo</button>
+        <div id="sellerNotifications" role="status" aria-live="polite"></div>
+        <div id="sellerOrderList"></div>
+      </section>
+    </div>
+    <h2>Tin nhắn</h2>
+    <div class="demo-panels">
+      <section aria-label="Khách hàng"><div id="customer"></div></section>
+      <section aria-labelledby="ownerHeading"><h2 id="ownerHeading">Hộp thư nhà thuốc</h2><div id="owner"></div></section>
+    </div>
+  </main>
+  <dialog class="demo-order-dialog" id="sellerOrderDialog" aria-labelledby="sellerDetailTitle">
+    <form method="dialog"><button type="submit" class="demo-button demo-secondary">Đóng</button></form>
+    <h2 id="sellerDetailTitle">Chi tiết đơn hàng demo</h2>
+    <div id="sellerOrderDetail"></div>
+  </dialog>
+  <dialog class="demo-order-dialog" id="invoiceDialog" aria-labelledby="demoInvoiceTitle">
+    <div class="demo-dialog-actions">
+      <h2 id="demoInvoiceTitle">Hóa đơn demo</h2>
+      <button type="button" class="demo-button demo-print" id="printDemoInvoice">In / Lưu PDF</button>
+      <form method="dialog"><button type="submit" class="demo-button demo-secondary">Đóng</button></form>
+    </div>
+    <div id="demoInvoiceContent"></div>
+  </dialog>
+</body>
+</html>
