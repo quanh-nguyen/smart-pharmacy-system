@@ -1,0 +1,4 @@
+.primary-nav a.pharmacy-entry{display:inline-flex;align-items:center;gap:7px;padding:8px 12px;border:1px solid #c9dddd;border-radius:10px;background:#edf6f5;color:#095c66;font-weight:600;white-space:nowrap;transition:background .16s,border-color .16s}
+.primary-nav a.pharmacy-entry:hover{background:#e2f0ef;border-color:#a9cbca}
+.primary-nav a.pharmacy-entry:after{display:none}
+@media(max-width:800px){.primary-nav a.pharmacy-entry{min-height:52px;margin-top:8px;padding:14px 12px;border:1px solid #c9dddd;border-radius:10px;background:#edf6f5;font-size:16px}}
