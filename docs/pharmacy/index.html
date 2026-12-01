@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Quản lý hiệu thuốc | Smart Pharmacy</title>
   <link rel="stylesheet" href="./style.css">
-  <link rel="stylesheet" href="../messaging-demo/workflow.css">
+  <link rel="stylesheet" href="../workspace-theme.css">
+  <link rel="stylesheet" href="./messenger-layout.css">
   <script src="../test-accounts.js"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="../runtime-config.js"></script><script type="module" src="./entry.js"></script>
 </head>
@@ -41,13 +42,11 @@
       </a>
       <div class="sidebar-label">QUẢN LÝ CỬA HÀNG</div>
       <nav class="side-nav" aria-label="Điều hướng quản lý">
-        <button type="button" class="nav-item active" data-view="profile" aria-current="page"><span class="nav-icon" aria-hidden="true">⌂</span>Thông tin nhà thuốc</button>
-        <button type="button" class="nav-item" data-view="history"><span class="nav-icon" aria-hidden="true">▤</span>Lịch sử đơn hàng</button>
-        <button type="button" class="nav-item" data-view="inbox"><span class="nav-icon" aria-hidden="true">✉</span>Hộp thư nhà thuốc</button>
-        <button type="button" class="nav-item" id="createDemoOrderButton" aria-haspopup="dialog">
-          <span class="nav-icon" aria-hidden="true">＋</span>Tạo đơn hàng
-        </button>
-        <button type="button" class="nav-item" id="ownerDemoFeedbackButton" aria-haspopup="dialog"><span class="nav-icon" aria-hidden="true">✎</span>Gửi phản hồi</button>
+        <button class="nav-item active" data-view="overview"><span class="nav-icon">▦</span>Tổng quan</button>
+        
+        
+        <button class="nav-item" data-view="profile"><span class="nav-icon">⌂</span>Thông tin hiệu thuốc</button>
+        <button class="nav-item" data-view="messages"><span class="nav-icon">▣</span>Tin nhắn</button><button class="nav-item" data-view="feedback"><span class="nav-icon">✎</span>Gửi phản hồi</button>
       </nav>
       <div class="sidebar-bottom">
         <div class="local-note"><span class="note-dot"></span><div><strong>Bản giao diện thử nghiệm</strong><small>Dữ liệu lưu trên trình duyệt này</small></div></div>
@@ -57,11 +56,21 @@
 
     <main class="main-area">
       <header class="topbar">
-        <div><p class="eyebrow">KHU VỰC CHỦ HIỆU THUỐC</p><h1 id="pageTitle">Thông tin nhà thuốc</h1></div>
+        <div><p class="eyebrow">KHU VỰC CHỦ HIỆU THUỐC</p><h1 id="pageTitle">Tổng quan</h1></div>
         <div class="topbar-right"><span class="demo-badge"><span></span>Chế độ demo</span><div class="avatar" id="userAvatar" aria-hidden="true">NT</div><button class="button button-ghost logout-button" id="logoutButton" type="button">Đăng xuất</button></div>
       </header>
 
-      <section class="view active" id="view-profile">
+      <section class="view active" id="view-overview">
+        <div class="welcome-card">
+          <div><p class="welcome-kicker">SMART PHARMACY</p><h2 id="welcomeTitle">Chào mừng đến với khu vực quản lý</h2><p>Cập nhật thông tin để khách hàng có thể tìm thấy và liên hệ với nhà thuốc.</p><button class="button button-white" data-go="profile">Cập nhật thông tin <span>→</span></button></div>
+          <div class="welcome-art" aria-hidden="true"><div class="art-cross">+</div><div class="art-pill pill-one"></div><div class="art-pill pill-two"></div><div class="art-circle"></div></div>
+        </div>
+        <section class="content-card profile-card"><div class="profile-intro"><div class="profile-logo">✚</div><div><h2>Thông tin kết nối</h2><p>Hãy cập nhật số điện thoại và địa chỉ chính xác để khách hàng có thể gọi hoặc nhắn tin hỏi thông tin thuốc.</p></div></div><button class="button button-primary" data-go="profile">Cập nhật hồ sơ nhà thuốc</button></section>
+        <p class="disclaimer">Hệ thống hỗ trợ kết nối khách hàng với nhà thuốc. Tình trạng thuốc và giá bán được nhà thuốc trao đổi trực tiếp với khách hàng qua điện thoại hoặc tin nhắn.</p>
+      </section>
+
+      <section class="view" id="view-profile">
+        <div class="section-heading"><div><h2>Thông tin hiệu thuốc</h2><p>Các thông tin này dùng để hiển thị hồ sơ cửa hàng trong giao diện.</p></div></div>
         <div class="content-card profile-card"><div class="profile-intro"><div class="profile-logo">✚</div><div><h2>Hồ sơ cửa hàng</h2><p>Nhập thông tin cơ bản để khách hàng nhận diện hiệu thuốc.</p></div></div>
           <form id="profileForm" class="form-grid">
             <div class="field full"><label for="profileName">Tên hiệu thuốc <span>*</span></label><input id="profileName" maxlength="120" required placeholder="Ví dụ: Nhà thuốc Minh Tâm"></div>
@@ -75,86 +84,31 @@
           </form>
         </div>
       </section>
-      <section class="view" id="view-history">
-        <div class="content-card profile-card">
-          <h2>Đơn đã tạo và hóa đơn</h2>
-          <div id="manualOrderHistory" aria-live="polite"></div>
-          <h2>Đơn đã hoàn tất</h2>
-          <div id="salesHistory" aria-live="polite"></div>
-        </div>
-      </section>
-      <section class="view" id="view-inbox">
-        <div class="content-card profile-card">
-          <p>Hội thoại mẫu để thử gửi và xem tin nhắn trên trang này.</p>
-          <div id="ownerDemoInbox"></div>
-        </div>
-      </section>
+      <section class="view" id="view-messages"><div class="section-heading"><div><h2>Tin nhắn khách hàng</h2><p>Danh sách hội thoại demo với khách hàng.</p></div></div><div class="content-card" style="padding:18px"><p class="demo-note">Đây là hộp thư DEMO. Tin nhắn chưa được đồng bộ giữa các tài khoản hoặc thiết bị.</p><div id="pharmacyMessengerList"></div><div id="pharmacyMessengerThread" style="margin-top:14px"></div></div></section>
+      <section class="view" id="view-feedback"><div class="section-heading"><div><h2>Gửi phản hồi</h2><p>Chia sẻ góp ý về trải nghiệm Smart Pharmacy.</p></div></div><div class="content-card feedback-card"><form id="ownerFeedbackForm"><label for="ownerFeedbackBody">Nội dung phản hồi</label><textarea id="ownerFeedbackBody" name="body" rows="6" maxlength="2000" required placeholder="Nhập góp ý của bạn..."></textarea><p class="pm-demo-label">Phản hồi được lưu trên thiết bị này trong chế độ demo.</p><p role="status" id="ownerFeedbackStatus" aria-live="polite"></p><button class="button button-primary" type="submit">Gửi phản hồi</button></form></div></section>
     </main>
   </div>
-  <dialog id="createDemoOrderDialog" class="create-order-dialog" aria-labelledby="createDemoOrderTitle">
-    <h2 id="createDemoOrderTitle">Tạo đơn hàng</h2>
-    <p id="createDemoOrderHint">Đơn demo được lưu trên trình duyệt sau khi bạn xác nhận.</p>
-    <form id="createDemoOrderForm" class="form-grid">
-      <div class="field full"><label for="demoOrderCustomer">Tên khách hàng (tùy chọn)</label><input id="demoOrderCustomer" name="customer" maxlength="100" autocomplete="off"></div>
-      <div class="field full"><label for="demoOrderCustomerEmail">Email tài khoản khách hàng demo</label><input id="demoOrderCustomerEmail" name="customerEmail" type="email" maxlength="160" required></div>
-      <div class="field"><label for="demoOrderSellerTax">Mã số thuế nhà thuốc (mẫu)</label><input id="demoOrderSellerTax" name="sellerTaxId" maxlength="30"></div>
-      <div class="field"><label for="demoOrderBuyerTax">Mã số thuế hoặc mã định danh người mua (mẫu)</label><input id="demoOrderBuyerTax" name="buyerTaxId" maxlength="30"></div>
-      <div class="field full"><label for="demoOrderBillingAddress">Địa chỉ người mua trên hóa đơn (mẫu)</label><input id="demoOrderBillingAddress" name="buyerAddress" maxlength="300"></div>
-      <div class="field full">
-        <label for="demoOrderFulfillment">Hình thức nhận hàng</label>
-        <select id="demoOrderFulfillment" name="fulfillment">
-          <option value="pickup">Nhận tại nhà thuốc</option>
-          <option value="delivery">Giao tận nơi</option>
-        </select>
-      </div>
-      <div class="field full" id="demoOrderAddressField" hidden>
-        <label for="demoOrderAddress">Địa chỉ giao hàng</label>
-        <input id="demoOrderAddress" name="deliveryAddress" maxlength="300" autocomplete="street-address" disabled>
-      </div>
-      <div class="full create-order-items" id="demoOrderItems"></div>
-      <div class="full"><button type="button" class="button button-ghost" id="addDemoOrderItem">Thêm sản phẩm</button></div>
-      <div class="full">Tổng tiền <output id="demoOrderTotal"></output></div>
-      <p class="full" id="demoOrderResult" role="status"></p>
-      <div class="full create-order-actions">
-        <button type="button" class="button button-ghost" id="closeDemoOrderButton">Đóng</button>
-        <button type="submit" class="button button-primary">Kiểm tra đơn hàng</button>
-      </div>
-    </form>
-    <div id="reviewDemoOrder" hidden>
-      <div id="reviewDemoOrderContent"></div>
-      <p id="reviewDemoOrderStatus" role="status"></p>
-      <div class="create-order-actions">
-        <button type="button" class="button button-ghost" id="editDemoOrderButton">Quay lại chỉnh sửa</button>
-        <button type="button" class="button button-primary" id="confirmDemoOrderButton" disabled>Xác nhận và phát hành hóa đơn</button>
-      </div>
+
+  <div class="modal-backdrop hidden" id="medicineModal" role="dialog" aria-modal="true" aria-labelledby="medicineModalTitle">
+    <div class="modal-card"><div class="modal-heading"><div><p class="eyebrow">DANH MỤC KHO</p><h2 id="medicineModalTitle">Thêm thuốc mới</h2></div><button class="icon-button" id="closeMedicineModal" type="button" aria-label="Đóng">×</button></div>
+      <form id="medicineForm">
+        <input id="medicineOriginalCode" type="hidden">
+        <div class="form-grid">
+          <div class="field"><label for="medicineCode">Mã thuốc <span>*</span></label><input id="medicineCode" required maxlength="24" pattern="[A-Za-z0-9_-]+" placeholder="VD: THUOC001"><small>Chỉ dùng chữ không dấu, số, _ hoặc -.</small></div>
+          <div class="field"><label for="medicineName">Tên thuốc <span>*</span></label><input id="medicineName" required maxlength="120" placeholder="Tên thương mại"></div>
+          <div class="field"><label for="medicineIngredient">Hoạt chất</label><input id="medicineIngredient" maxlength="120" placeholder="Ví dụ: Paracetamol"></div>
+          <div class="field"><label for="medicineCategory">Nhóm thuốc <span>*</span></label><select id="medicineCategory" required><option value="">Chọn nhóm thuốc</option><option>Giảm đau, hạ sốt</option><option>Vitamin và khoáng chất</option><option>Tiêu hóa</option><option>Ho, cảm cúm</option><option>Da liễu</option><option>Vật tư y tế</option><option>Khác</option></select></div>
+          <div class="field"><label for="medicinePrice">Đơn giá (VNĐ) <span>*</span></label><input id="medicinePrice" type="number" min="0" max="999999999" step="1" required placeholder="0"></div>
+          <div class="field"><label for="medicineQuantity">Số lượng tồn <span>*</span></label><input id="medicineQuantity" type="number" min="0" max="100000000" step="1" required placeholder="0"></div>
+          <div class="field"><label for="medicineUnit">Đơn vị tính <span>*</span></label><select id="medicineUnit" required><option value="">Chọn đơn vị</option><option>Hộp</option><option>Vỉ</option><option>Viên</option><option>Chai</option><option>Tuýp</option><option>Gói</option><option>Cái</option></select></div>
+          <div class="field"><label for="medicineExpiry">Hạn sử dụng</label><input id="medicineExpiry" type="date"></div>
+        </div>
+        <p class="form-error hidden" id="medicineFormError" role="alert"></p>
+        <div class="modal-actions"><button class="button button-ghost" id="cancelMedicine" type="button">Hủy</button><button class="button button-primary" type="submit" id="saveMedicine">Lưu thuốc</button></div>
+      </form>
     </div>
-    <div id="viewDemoInvoice" hidden>
-      <div id="demoSavedInvoiceContent"></div>
-      <div class="create-order-actions"><button type="button" class="button button-ghost" id="closeSavedInvoiceButton">Đóng</button></div>
-    </div>
-  </dialog>
-  <dialog class="demo-flow-dialog" id="ownerDemoFeedbackDialog" aria-labelledby="ownerDemoFeedbackTitle">
-    <h2 id="ownerDemoFeedbackTitle">Gửi phản hồi</h2>
-    <form class="demo-flow-form">
-      <label>Nội dung phản hồi<textarea name="body" maxlength="1500" rows="4" required></textarea></label>
-      <p role="status"></p>
-      <div class="demo-flow-actions"><button class="button button-ghost" type="button" data-close-feedback>Đóng</button><button class="button button-primary" type="submit">Gửi phản hồi</button></div>
-    </form>
-  </dialog>
-  <dialog class="demo-flow-dialog" id="ownerDemoHealthDialog" aria-labelledby="ownerDemoHealthTitle">
-    <h2 id="ownerDemoHealthTitle">Thông tin được khách chia sẻ</h2>
-    <div id="ownerDemoHealthContent"></div>
-    <form method="dialog" class="demo-flow-actions"><button class="button button-ghost" type="submit">Đóng</button></form>
-  </dialog>
-  <template id="demoOrderItemTemplate">
-    <fieldset class="form-grid create-order-item">
-      <legend></legend>
-      <label class="field full">Tên thuốc hoặc sản phẩm<input name="product" maxlength="150" required></label>
-      <label class="field">Số lượng<input name="quantity" type="number" min="1" max="9999" step="1" value="1" required></label>
-      <label class="field">Đơn giá (đ)<input name="unitPrice" type="number" min="0" max="999999999" step="1" required></label>
-      <label class="field">Thuế GTGT (%)<input name="vatRate" type="number" min="0" max="100" step="0.01" value="0" required></label>
-      <div class="full"><button type="button" class="button button-ghost" data-remove-item>Xóa sản phẩm</button></div>
-    </fieldset>
-  </template>
+  </div>
+  <dialog class="pm-image-viewer" id="pharmacyImageViewer"><button type="button" class="button button-ghost" data-close-image aria-label="Đóng ảnh">Đóng</button><img alt="Ảnh trong hội thoại"></dialog>
+  <div class="toast hidden" id="toast" role="status"></div>
 </body>
 </html>
