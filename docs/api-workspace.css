@@ -56,6 +56,3 @@
 
 .auth-demo-hint{margin:10px 0 0;padding:10px 12px;border:1px dashed #b8cbed;border-radius:10px;background:#f5f9ff;color:#536780;font-size:12px;line-height:1.5}
 .auth-demo-hint b{color:#245fc5}
-
-.api-page #nationalLookup textarea { width: 100%; padding: 11px; border: 1px solid #b9c9df; border-radius: 7px; font: inherit; }
-.api-page #nationalLookup table { min-width: min(100%, 600px); }

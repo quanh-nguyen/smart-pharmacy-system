@@ -148,6 +148,7 @@ body:has(.shop-dialog[open]) { overflow: hidden; }
 @media (max-width: 560px) {
   .nav .pharmacy-search, .nav .pharmacy-search:focus-within { position: relative; inset: auto; grid-column: 1 / -1; grid-row: 3; width: 100%; padding: 12px; box-shadow: none; }
   .nav .pharmacy-suggestions { width: 100%; max-height: 50dvh; }
+  .symptom-widget { position: relative; right: auto; bottom: auto; width: calc(100% - 32px); margin: 0 16px 20px; display: flex; justify-content: flex-end; }
   #checkoutHistoryButton { max-width: 105px; white-space: normal; }
   .nav-account-actions { flex-wrap: wrap; max-width: 200px; }
   .pharmacy-actions { grid-column: 2; }

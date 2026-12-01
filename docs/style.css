@@ -370,6 +370,95 @@ h2 { margin: 18px 0 8px; font-size: 25px; }
 }
 #medicineInput:focus { border-color: #2563c9; }
 
+.symptom-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.symptom-list button {
+  padding: 10px 15px;
+  border: 1px solid #bcd0ee;
+  border-radius: 20px;
+  background: #f3f7fd;
+  color: #2563c9;
+}
+.symptom-list button.active { background: #2563c9; color: white; }
+.suggestion {
+  margin-top: 16px;
+  padding: 14px;
+  border-radius: 10px;
+  background: #f1f6fd;
+  text-align: left;
+}
+.suggestion.hidden { display: none; }
+.suggestion p { margin: 7px 0 12px; color: #64748b; font-size: 12px; line-height: 1.5; }
+.suggestion .primary { width: 100%; }
+.warning {
+  margin-top: 14px;
+  padding: 11px;
+  border-left: 4px solid #e49b21;
+  border-radius: 6px;
+  background: #fff8e8;
+  color: #744d0b;
+  text-align: left;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.symptom-widget {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 30;
+}
+.widget-trigger {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 12px 17px;
+  border: 0;
+  border-radius: 25px;
+  background: #2563c9;
+  color: white;
+  box-shadow: 0 10px 25px rgba(37, 99, 201, .28);
+  font-weight: 600;
+}
+.widget-trigger span {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  background: white;
+  color: #2563c9;
+  font-size: 20px;
+}
+.widget-card {
+  position: absolute;
+  right: 0;
+  bottom: 58px;
+  width: min(380px, calc(100vw - 30px));
+  padding: 18px;
+  border: 1px solid #dbe3ef;
+  border-radius: 15px;
+  background: white;
+  box-shadow: 0 15px 40px rgba(23, 32, 51, .2);
+}
+.widget-card.hidden { display: none; }
+.widget-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  margin-bottom: 15px;
+}
+.widget-header strong, .widget-header small { display: block; }
+.widget-header small { margin-top: 3px; color: #64748b; font-size: 11px; }
+.widget-header > button {
+  border: 0;
+  background: transparent;
+  color: #64748b;
+  font-size: 22px;
+}
 
 .status { min-height: 22px; margin: 18px 0 0; text-align: center; color: #52627a; font-size: 14px; }
 .results { padding-bottom: 70px; }
@@ -451,6 +540,8 @@ footer {
   .admin-detail-heading .secondary-button { margin: 12px 0 0; }
   .form-row, .form-row-three { grid-template-columns: 1fr; gap: 0; }
   .secondary-button { margin: 10px 0 0; }
+  .symptom-widget { right: 14px; bottom: 14px; }
+  .widget-trigger { font-size: 12px; }
 }
 .owner-link {
   color: #2563c9;
@@ -733,6 +824,7 @@ footer {
   border-radius: 20px;
   background: rgba(255, 255, 255, .97);
   box-shadow: 0 16px 42px rgba(28, 60, 110, .14), 0 3px 10px rgba(28, 60, 110, .05);
+  animation: pharmacySearchFloat 6s ease-in-out infinite;
   backdrop-filter: blur(10px);
 }
 .pharmacy-search label {
@@ -753,6 +845,7 @@ footer {
   transition: border-color .2s ease, box-shadow .2s ease, background-color .2s ease, transform .2s ease;
 }
 .pharmacy-search input:focus {
+  transform: translateY(-1px);
   box-shadow: 0 0 0 4px rgba(37, 99, 201, .11), 0 5px 14px rgba(37, 99, 201, .08);
 }
 .pharmacy-search .pharmacy-name-search {
@@ -782,6 +875,10 @@ footer {
   animation: pharmacySuggestionsIn .18s ease-out both;
 }
 .pharmacy-suggestion { gap: 12px; padding: 10px; border-radius: 10px; }
+@keyframes pharmacySearchFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
 @keyframes pharmacySuggestionsIn {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
@@ -797,6 +894,42 @@ footer {
 }
 
 
+/* Mobile: keep the symptom-assistance launcher fixed to the bottom-right
+   viewport corner, independent of page scroll position. */
+@media (max-width: 768px) {
+  .symptom-widget {
+    position: fixed !important;
+    right: max(12px, env(safe-area-inset-right)) !important;
+    bottom: max(12px, env(safe-area-inset-bottom)) !important;
+    left: auto !important;
+    top: auto !important;
+    z-index: 1400 !important;
+    width: auto !important;
+    max-width: calc(100vw - 24px);
+    margin: 0 !important;
+    transform: none !important;
+  }
+
+  .symptom-widget .widget-trigger {
+    max-width: calc(100vw - 24px);
+    min-height: 48px;
+    padding: 11px 15px;
+    white-space: nowrap;
+    box-shadow: 0 8px 22px rgba(37, 99, 201, .30);
+  }
+
+  .symptom-widget .widget-card {
+    position: absolute !important;
+    right: 0 !important;
+    left: auto !important;
+    bottom: calc(100% + 10px) !important;
+    top: auto !important;
+    width: min(380px, calc(100vw - 24px)) !important;
+    max-height: min(68vh, 520px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
 /* The product scope is pharmacy discovery and direct contact, not inventory or online checkout. */
 .order-demo-prompt, #checkoutHistoryButton, #checkoutDialog, #checkoutReviewDialog, #invoiceDialog, #checkoutHistoryDialog, #checkoutFeedback { display: none !important; }
 .owner-dashboard [data-dashboard-tab="medicineManagement"], .owner-dashboard [data-dashboard-tab="orderManagement"], .owner-dashboard [data-dashboard-tab="onlineOrders"], .owner-dashboard #medicineManagement, .owner-dashboard #orderManagement, .owner-dashboard #onlineOrders { display: none !important; }
@@ -852,15 +985,3 @@ footer {
 
 /* Persistent Messenger entry point, placed in the clear lower-left area. */
 .messenger-launcher{position:fixed;left:24px;bottom:24px;z-index:1200;display:flex;align-items:center;gap:9px;min-height:50px;padding:0 19px;border:0;border-radius:28px;background:#2563c9;color:#fff;font:700 14px inherit;box-shadow:0 10px 28px #1d4f9638;cursor:pointer}.messenger-launcher span{font-size:18px}.messenger-launcher b{display:grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:20px;background:#e53958;color:#fff;font-size:11px}.messenger-launcher b[hidden]{display:none}@media(max-width:640px){.messenger-launcher{left:12px;bottom:14px;min-height:44px;padding:0 14px;font-size:12px}}
-
-.prescription-document {
-  width: min(100%, 380px);
-  margin: 12px auto;
-  padding: 14px;
-  border: 1px solid #dbe3ef;
-  border-radius: 10px;
-  background: #f6f9fd;
-  text-align: left;
-}
-.prescription-document h3 { margin: 0; font-size: 1rem; }
-.prescription-document p { margin: 8px 0; font-size: 0.85rem; }

@@ -576,18 +576,6 @@ function ordersOfPharmacy(pharmacy) {
     .sort((a, b) => new Date(b.date) - new Date(a.date));
 }
 
-export function getCompletedMedicineSales(pharmacy) {
-  if (!pharmacy?.name || !pharmacy?.address) return [];
-  return ordersOfPharmacy(pharmacy)
-    .filter(order => statusCodeOf(order) === "completed")
-    .map(order => ({
-      id: order.id,
-      createdAt: order.date,
-      customerName: order.customer,
-      totalAmount: order.total,
-    }));
-}
-
 function renderOwnerAlert(pending) {
   const box = document.querySelector("#onlineOrderAlert");
   if (!box) return;

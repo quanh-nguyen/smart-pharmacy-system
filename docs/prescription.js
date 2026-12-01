@@ -7,11 +7,6 @@ export function normalizeMedicine(value) {
     .replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/\s+/g, " ").trim();
 }
 
-export function findElectronicPrescriptionCodes(text) {
-  const codes = String(text ?? '').matchAll(/(?<![a-z0-9])[a-z0-9]{12}[ \t]*[-–—][ \t]*[cnhy](?![a-z0-9])/gi);
-  return [...new Set([...codes].map(([code]) => code.replace(/[ \t]/g, '').replace(/[–—]/g, '-').toLowerCase()))];
-}
-
 const NUMBER = "\\d+(?:[.,]\\d+)?";
 const UNIT = "(?:mcg|[µμ]g|mg|kg|g|ml|iu|ui|cfu|ufc|%)";
 const SCALE = "(?:(?:tỉ|tỷ|ti|ty|triệu|trieu|nghìn|nghin|million|billion)\\s*)?";
