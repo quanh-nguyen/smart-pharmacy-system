@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title desc">
+  <title id="title">Smart Pharmacy — Tìm đúng nhà thuốc</title>
+  <desc id="desc">Tìm nhà thuốc theo khu vực và kết nối trực tiếp.</desc>
+  <rect width="1200" height="630" fill="#f7f9fa"/>
+  <rect x="0" y="0" width="1200" height="1" fill="#d9e1e4"/>
+  <rect x="78" y="76" width="44" height="44" rx="14" fill="#0d7480"/>
+  <path d="M91 91c2-3 5-4 9-4 6 0 10 2 10 6 0 3-2 4-6 5l-5 1c-2 1-3 2-3 3 0 2 2 3 5 3s6-1 8-3v7c-2 1-5 2-9 2-7 0-12-3-12-8 0-4 3-6 8-7l5-1c2-1 3-1 3-2s-2-2-4-2-5 1-8 3l-1-3z" fill="#fff"/>
+  <text x="138" y="105" fill="#1f3038" font-family="Arial,sans-serif" font-size="25" font-weight="600">Smart Pharmacy</text>
+  <text x="79" y="223" fill="#0d7480" font-family="Arial,sans-serif" font-size="18" font-weight="600">KẾT NỐI NHÀ THUỐC GẦN BẠN</text>
+  <text x="76" y="303" fill="#1f3038" font-family="Arial,sans-serif" font-size="61" font-weight="600" letter-spacing="-2">Tìm đúng nhà thuốc.</text>
+  <text x="79" y="354" fill="#5d6b72" font-family="Arial,sans-serif" font-size="24">Tìm theo khu vực và liên hệ trực tiếp để được hỗ trợ.</text>
+  <rect x="79" y="407" width="546" height="70" rx="14" fill="#fff" stroke="#d9e1e4"/>
+  <text x="104" y="451" fill="#829096" font-family="Arial,sans-serif" font-size="19">Địa chỉ hoặc khu vực</text>
+  <rect x="447" y="418" width="164" height="48" rx="10" fill="#0d7480"/>
+  <text x="472" y="449" fill="#fff" font-family="Arial,sans-serif" font-size="17" font-weight="600">Tìm nhà thuốc →</text>
+  <rect x="741" y="82" width="380" height="426" rx="22" fill="#fff" stroke="#d9e1e4"/>
+  <rect x="760" y="111" width="342" height="208" rx="15" fill="#e9f0ed"/>
+  <path d="M760 264 819 235 876 251 944 197 1018 215 1102 171M819 111 857 166 876 251 915 319M1027 111 994 163 1018 215 996 264 1032 319M760 157 857 166 994 163 1102 145" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round"/>
+  <rect x="780" y="344" width="342" height="107" rx="14" fill="#fff" stroke="#e4e9e9"/>
+  <rect x="796" y="361" width="42" height="42" rx="12" fill="#e6f2f1"/>
+  <text x="809" y="390" fill="#0d7480" font-family="Arial,sans-serif" font-size="25">⌖</text>
+  <text x="851" y="379" fill="#1f3038" font-family="Arial,sans-serif" font-size="17" font-weight="600">Nhà thuốc phù hợp, ở gần bạn</text>
+  <text x="851" y="404" fill="#718087" font-family="Arial,sans-serif" font-size="14">Nhập khu vực để bắt đầu tìm kiếm</text>
+  <text x="79" y="562" fill="#5d6b72" font-family="Arial,sans-serif" font-size="16">Find the right pharmacy. Connect with confidence.</text>
+</svg>

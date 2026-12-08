@@ -1,0 +1,15 @@
+{
+  "profile": "product-admin",
+  "sourceRoots": ["."],
+  "locale": "vi",
+  "canonicalMap": "UX-CONTRACT.md",
+  "requiredCapabilities": [],
+  "ownership": {
+    "Navigation": "authored",
+    "Form": "authored",
+    "File upload": "authored"
+  },
+  "requiredCommands": [],
+  "commands": {},
+  "evidence": {}
+}
