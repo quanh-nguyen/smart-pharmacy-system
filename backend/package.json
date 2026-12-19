@@ -6,6 +6,7 @@
   "engines": {"node": ">=22.16.0 <23", "npm": ">=10.9.2 <11"},
   "scripts": {
     "start": "node src/server.js",
+    "tunnel": "node scripts/tunnel.js",
     "dev": "node --watch src/server.js",
     "init:local": "node scripts/init-local-env.js",
     "migrate": "node scripts/migrate.js",

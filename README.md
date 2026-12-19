@@ -2,6 +2,27 @@
 
 Smart Pharmacy kết nối khách hàng với nhà thuốc. Khách có thể tìm nhà thuốc quanh vị trí hiện tại hoặc một địa chỉ, xem bản đồ, chỉ đường và nhắn tin. Hệ thống có giao diện riêng cho khách hàng, chủ nhà thuốc và quản trị viên.
 
+## Chia sẻ web dùng MySQL qua Cloudflare Quick Tunnel
+
+Dùng dữ liệu kiểm thử và mật khẩu riêng vì bất kỳ ai có link đều có thể mở web. Máy chạy web cần Node.js 22.16+, npm 10, Docker Desktop đang chạy và cloudflared. Dừng bản web đang dùng cổng 3000 trước khi chạy.
+
+Trên Windows, cài bằng `winget install --id Cloudflare.cloudflared`, mở lại PowerShell ở thư mục gốc repo và chạy `.\start-tunnel.cmd`. Lệnh này dùng MySQL của Docker Compose trong backend, tạo .env nếu thiếu và chạy migration. Nếu dùng MySQL riêng đã cấu hình và đã migrate, chỉ chạy `npm run tunnel` trong backend.
+
+Các bước tương đương trên Linux/macOS sau khi cài cloudflared và Docker Compose:
+
+```bash
+cd backend
+npm ci
+test -f .env || npm run init:local
+docker compose up -d --wait mysql
+npm run migrate
+npm run tunnel
+```
+
+Gửi link HTTPS in sau dòng **Link công khai**. Trang khách hàng ở `/`, nhà thuốc ở `/pharmacy/`, admin ở `/admin/`. Mở `/api/health` trên cùng link để kiểm tra trạng thái `ready`. Web và API dùng chung địa chỉ, chỉ cổng HTTP được chuyển tiếp. Không công khai cổng MySQL hay gửi file .env. GitHub Pages vẫn chạy riêng.
+
+Giữ máy và terminal hoạt động. Ctrl+C dừng web và tunnel, MySQL vẫn chạy. Link thay đổi sau mỗi lần mở. Nếu không kết nối được, kiểm tra HTTPS đến api.trycloudflare.com và kết nối ra ngoài cổng 7844 (TCP hoặc UDP).
+
 ## Mở bản demo
 
 | Trang | Đường dẫn | Tài khoản demo |
