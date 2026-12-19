@@ -23,16 +23,24 @@ const createApp = ({ redisClient = null, mountApplicationRoutes = null, helmetOp
 
   app.use(requestLogger);
   app.use(helmet(helmetOptions));
-  app.use(cors({
+  const corsOptions = {
     exposedHeaders: ['X-Security-Operation-Id', 'X-Idempotency-Key', 'X-Refresh-Request-Id'],
-    origin(origin, callback) {
-      if (!origin || env.corsOrigins.includes(origin)) return callback(null, true);
-      return callback(new ApiError(403, 'Origin không được phép truy cập API.'));
-    },
     // Current API returns Bearer tokens in JSON; cookies/credentials are not used.
     credentials: false,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key']
+  };
+  app.use(cors((req, callback) => {
+    const origin = req.get('Origin');
+    // Manual Quick Tunnels preserve Host but don't register their URL at startup.
+    // Browser module imports send Origin even for same-origin requests.
+    const host = req.get('Host');
+    const sameTunnel = host && /^[a-z0-9-]+\.trycloudflare\.com$/i.test(host)
+      && origin === 'https://' + host;
+    if (!origin || sameTunnel || env.corsOrigins.includes(origin)) {
+      return callback(null, { ...corsOptions, origin: true });
+    }
+    return callback(new ApiError(403, 'Origin không được phép truy cập API.'));
   }));
 
   const authJson = express.json({ limit: '10kb', strict: true });
