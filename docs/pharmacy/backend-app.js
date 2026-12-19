@@ -5,16 +5,12 @@ import { mountMessaging } from '../messaging.js';
 import { installDemoOrderDialog } from './demo-order-dialog.js';
 import { syncOrders } from '../care-client.js';
 installStyles();
+const gate = document.querySelector('#authGate');
+gate.querySelector('.auth-footnote').remove();
 const dialogs = [...document.querySelectorAll('#createDemoOrderDialog, #demoOrderItemTemplate, #ownerCustomerHealthDialog')];
-document.body.innerHTML = `<main class="api-page">
+document.body.innerHTML = `<main class="api-page hidden">
 <header><div><a href="../index.html">← Tìm nhà thuốc</a><h1>Thông tin nhà thuốc</h1></div><button id="logout" class="hidden">Đăng xuất</button></header>
 <p id="status" role="status"></p>
-<section id="auth"><h2>Đăng nhập hoặc tạo tài khoản chủ nhà thuốc</h2><form id="ownerAuthForm">
-<label>Email<input name="email" type="email" required autocomplete="username"></label>
-<label>Mật khẩu<input name="password" type="password" required minlength="8" maxlength="72" autocomplete="current-password"></label>
-<label>Thao tác<select name="mode"><option value="login">Đăng nhập</option><option value="register">Tạo tài khoản</option></select></label>
-<label class="hidden">Họ tên<input name="name" maxlength="80" disabled></label>
-<button type="submit">Tiếp tục</button></form></section>
 <div id="workspace" class="hidden"><section><h2>Hồ sơ nhà thuốc</h2><p id="verification" class="notice"></p><button id="reload">Tải lại</button><form id="profileForm">
 <label>Tên nhà thuốc<input name="name" required maxlength="150"></label><label>Địa chỉ<input name="address" required maxlength="255"></label>
 <label>Quận / huyện<input name="district" maxlength="100"></label><label>Điện thoại liên hệ<input name="phone" type="tel" maxlength="20"></label>
@@ -27,22 +23,48 @@ document.body.innerHTML = `<main class="api-page">
 <div id="manualOrderHistory"></div></section>
 <section><h2>Gửi phản hồi</h2><form id="feedback"><textarea name="body" maxlength="5000" required></textarea>
 <button type="submit">Gửi phản hồi</button></form></section></div></main>`;
+document.body.prepend(gate);
 document.body.append(...dialogs);
 document.querySelector('label[for="demoOrderCustomerEmail"]').textContent = 'Email tài khoản khách hàng';
 const $ = selector => document.querySelector(selector); const status = $('#status'); let pharmacy;
 const authForm = $('#ownerAuthForm');
-function updateRegistrationFields() {
-  const name = authForm.elements.name;
-  name.disabled = authForm.elements.mode.value !== 'register';
-  name.parentElement.classList.toggle('hidden', name.disabled);
+const authMessage = $('#authMessage');
+const password = $('#ownerPassword');
+const confirmPassword = $('#ownerConfirmPassword');
+$('#ownerEmail').name = 'email';
+$('#ownerName').name = 'name';
+$('#ownerName').maxLength = 80;
+password.name = 'password';
+password.minLength = confirmPassword.minLength = 8;
+password.maxLength = confirmPassword.maxLength = 72;
+password.placeholder = 'Ít nhất 8 ký tự';
+let registering = false;
+function setMode(register) {
+  registering = register;
+  for (const [tab, selected] of [[$('#loginTab'), !register], [$('#registerTab'), register]]) {
+    tab.classList.toggle('active', selected);
+    tab.setAttribute('aria-selected', String(selected));
+  }
+  $('#ownerNameField').hidden = $('#ownerConfirmField').hidden = !register;
+  $('#ownerName').disabled = confirmPassword.disabled = !register;
+  $('#ownerName').required = confirmPassword.required = register;
+  password.autocomplete = register ? 'new-password' : 'current-password';
+  confirmPassword.value = '';
+  $('#authHeading').textContent = register ? 'Tạo tài khoản chủ hiệu thuốc' : 'Đăng nhập quản lý hiệu thuốc';
+  $('#ownerAuthSubmit').textContent = register ? 'Tạo tài khoản' : 'Đăng nhập';
+  authMessage.textContent = '';
 }
-authForm.elements.mode.addEventListener('change', updateRegistrationFields);
-updateRegistrationFields();
+$('#loginTab').onclick = () => setMode(false);
+$('#registerTab').onclick = () => setMode(true);
+setMode(false);
 authForm.onsubmit = event => submitForm(event, async values => {
- const data = await signIn(values.email, values.password, { register: values.mode === 'register', role: 'PHARMACY', name: values.name });
- if (data.user?.role !== 'PHARMACY') { await signOut(); throw new Error('Hãy dùng tài khoản chủ nhà thuốc.'); }
- event.target.reset(); updateRegistrationFields(); await openWorkspace();
-}, status);
+  if (registering && confirmPassword.value !== values.password) throw new Error('Mật khẩu nhập lại không khớp.');
+  const data = await signIn(values.email, values.password, { register: registering, role: 'PHARMACY', name: values.name });
+  if (data.user?.role !== 'PHARMACY') { await signOut(); throw new Error('Hãy dùng tài khoản chủ nhà thuốc.'); }
+  authForm.reset();
+  setMode(false);
+  await openWorkspace();
+}, authMessage);
 const loadStore = installStoreOrders($('#storeOrders'), status);
 const historyView = installDemoOrderDialog({
   getOwnerEmail: () => getSession()?.user?.email,
@@ -71,8 +93,21 @@ $('#feedback').onsubmit = event => submitForm(event, async values => {
   event.target.reset();
   status.textContent = 'Đã gửi phản hồi.';
 }, status);
-$('#logout').onclick = async () => { disposeInbox?.(); try { await signOut(); } catch (error) { status.textContent = error.message; } $('#auth').classList.remove('hidden'); $('#workspace').classList.add('hidden'); $('#logout').classList.add('hidden'); };
-async function openWorkspace() { await apiRequest('/api/v1/me'); $('#auth').classList.add('hidden'); $('#workspace').classList.remove('hidden'); $('#logout').classList.remove('hidden'); disposeInbox = mountMessaging($('#inbox'), { role: 'pharmacy', onContact: showHealth }); await reload(); }
+$('#logout').onclick = async () => {
+  disposeInbox?.();
+  try { await signOut(); } catch (error) { authMessage.textContent = error.message; }
+  gate.classList.remove('hidden');
+  $('.api-page').classList.add('hidden');
+};
+async function openWorkspace() {
+  await apiRequest('/api/v1/me');
+  gate.classList.add('hidden');
+  $('.api-page').classList.remove('hidden');
+  $('#workspace').classList.remove('hidden');
+  $('#logout').classList.remove('hidden');
+  disposeInbox = mountMessaging($('#inbox'), { role: 'pharmacy', onContact: showHealth });
+  await reload().catch(error => { status.textContent = error.message; });
+}
 async function reload() {
  const data = await apiRequest('/api/owner/workspace'); pharmacy = data.pharmacy;
  status.textContent = pharmacy ? `Đang xem hồ sơ ${pharmacy.name}.` : 'Hãy gửi hồ sơ để quản trị viên duyệt.';
@@ -87,4 +122,4 @@ async function reload() {
    const input = form.elements[field]; if (input) { input.value = pharmacy?.[field]?.toString().slice(0, field.includes('_time') ? 5 : undefined) || ''; input.disabled = Boolean(pharmacy); }
  }
 }
-if (getSession()?.user?.role === 'PHARMACY') openWorkspace().catch(error => { status.textContent = error.message; });
+if (getSession()?.user?.role === 'PHARMACY') openWorkspace().catch(error => { authMessage.textContent = error.message; });
