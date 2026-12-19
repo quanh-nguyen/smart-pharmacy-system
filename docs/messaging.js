@@ -1,3 +1,4 @@
+import { readImage, loadImage } from './message-image.js';
 import { installEnterToSend } from "./chat-keyboard.js";
 import { apiRequest } from './api-client.js';
 import { escapeHtml as esc } from './api-ui.js';
@@ -29,7 +30,8 @@ export function mountMessaging(root, { role, request = apiRequest, search = '', 
         <button type="button" data-older hidden>Xem tin cũ hơn</button>
         <div class="pm-messages" data-messages aria-label="Nội dung hội thoại"></div>
         <form data-compose hidden>
-          <label>Nội dung tin nhắn<textarea name="body" maxlength="1000" rows="2" required></textarea></label>
+          <label>Nội dung tin nhắn<textarea name="body" maxlength="1000" rows="2"></textarea></label>
+          <label>Đính kèm ảnh<input type="file" name="image" accept="image/png,image/jpeg,image/webp,image/gif"></label>
           <button type="submit">Gửi tin nhắn</button>
         </form>
       </div>
@@ -55,8 +57,10 @@ export function mountMessaging(root, { role, request = apiRequest, search = '', 
     const target = $('[data-messages]');
     target.innerHTML = messages.length ? messages.map(message => `
       <div class="pm-message ${message.sender === role ? 'pm-own' : ''}">
-        <span>${esc(message.body)}</span><time>${date.format(new Date(message.sentAt))}</time>
+        <span>${esc(message.body)}</span>
+        ${message.hasImage ? `<img width="180" alt="Ảnh đính kèm" data-image="${message.id}">` : ''}<time>${date.format(new Date(message.sentAt))}</time>
       </div>`).join('') : '<p>Chưa có tin nhắn.</p>';
+    target.querySelectorAll('img[data-image]').forEach(img => loadImage(img, img.dataset.image));
     $('[data-older]').hidden = !more;
     if (scrollToLatest) target.scrollTop = target.scrollHeight;
   }
@@ -93,7 +97,7 @@ export function mountMessaging(root, { role, request = apiRequest, search = '', 
     $('[data-peer]').textContent = selected ? peer(selected) : 'Hội thoại';
     compose.hidden = false;
     const contact = $('[data-contact]');
-    if (contact) contact.hidden = !selected?.customerEmail;
+    if (contact) contact.hidden = !selected;
     if (draftText) {
       compose.elements.body.value = draftText.slice(0, 1000);
       draftText = '';
@@ -122,7 +126,7 @@ export function mountMessaging(root, { role, request = apiRequest, search = '', 
     }, button);
     if ('contact' in button.dataset) {
       const selected = threads.find(thread => thread.id === active);
-      if (selected?.customerEmail) onContact?.(selected);
+      if (selected) onContact?.(selected);
     }
     if ('refresh' in button.dataset) void run(() => refresh(), button);
     if ('older' in button.dataset && messages.length) void run(async () => {
@@ -138,10 +142,11 @@ export function mountMessaging(root, { role, request = apiRequest, search = '', 
   compose.onsubmit = event => {
     event.preventDefault();
     const text = compose.elements.body.value.trim();
-    if (!text || !active) return;
+    const file = compose.elements.image.files[0];
+    if ((!text && !file) || !active) return;
     const revision = generation;
     void run(async () => {
-      await api(`/threads/${active}/messages`, { method: 'POST', body: { body: text } });
+      await api(`/threads/${active}/messages`, { method: 'POST', body: { body: text, image: await readImage(file) } });
       if (!confirmCurrent(revision)) return;
       if (compose.elements.body.value.trim() === text) compose.reset();
       await refresh();

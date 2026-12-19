@@ -18,10 +18,10 @@ async function liveSearch(bounds, signal) {
   const controller = new AbortController();
   const abort = () => controller.abort();
   signal.addEventListener('abort', abort, { once: true });
-  const timeout = setTimeout(abort, 45000);
+  const timeout = setTimeout(abort, 8000);
   let startFallback;
   const ready = new Promise(resolve => { startFallback = resolve; });
-  const hedge = setTimeout(startFallback, 4000);
+  const hedge = setTimeout(startFallback, 1200);
   const box = bounds.join(',');
   const query = `[out:json][timeout:25];(nwr["amenity"="pharmacy"](${box});nwr["healthcare"="pharmacy"](${box});nwr["shop"~"^(pharmacy|drugstore)$"](${box}););out center tags;`;
   async function request(server) {
@@ -48,7 +48,7 @@ async function liveSearch(bounds, signal) {
 }
 
 // Use the same catalog-first approach as the previous interface. Live services
-// only start if the catalog is missing, expired, or taking more than 1.5 seconds.
+// only start if the catalog is missing or taking more than 1.5 seconds.
 export async function findNearbyPharmacies(point, radius, signal) {
   signal.throwIfAborted();
   const bounds = getSearchBounds(point.latitude, point.longitude, radius);

@@ -5,7 +5,7 @@ const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => 
 
 export function invoiceMarkup(order) {
   const date = new Date(order.createdAt).toLocaleString("vi-VN");
-  const confirmed = order.isDemo && Boolean(order.confirmedAt);
+  const confirmed = Boolean(order.confirmedAt);
   const payment = order.paymentInstruction ?? (order.fulfillment === "delivery"
     ? "Thanh toán trực tiếp khi nhận hàng (COD)" : "Thanh toán trực tiếp tại nhà thuốc");
   const details = order.invoiceDetails;

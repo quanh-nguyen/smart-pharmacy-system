@@ -1,20 +1,17 @@
-const crypto = require('crypto');
+const { authenticate, authorize } = require('../../../src/identity');
+const { pool } = require('../config/db');
 const { ApiError } = require('../utils/helpers');
 
-// TAM THOI: bao ve cac route quan tri bang khoa trong .env (ADMIN_API_KEY), gui qua header x-admin-key.
-// Chua cau hinh khoa thi route quan tri bi khoa han (an toan mac dinh).
-// Khi module Auth (JWT + vai tro) xong, thay ham nay bang kiem tra vai tro admin.
-function requireAdmin(req, res, next) {
-  const expected = process.env.ADMIN_API_KEY;
-  if (!expected) {
-    return next(new ApiError(503, 'Chua cau hinh ADMIN_API_KEY, route quan tri dang bi khoa'));
-  }
-  const a = Buffer.from(String(req.get('x-admin-key') || ''));
-  const b = Buffer.from(expected);
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
-    return next(new ApiError(403, 'Khong co quyen quan tri'));
-  }
-  return next();
+async function inventoryAccess(req, res, next) {
+  if (req.user.role === 'admin') return next();
+  const [rows] = await pool.execute(
+    "SELECT id FROM pharmacies WHERE id=? AND owner_id=? AND verification_status='approved' AND is_active=1",
+    [req.params.pharmacyId, req.user.id]);
+  if (!rows.length) throw new ApiError(403, 'Không có quyền cập nhật kho.');
+  next();
 }
-
-module.exports = { requireAdmin };
+module.exports = {
+  requireAdmin: [authenticate, authorize('admin')],
+  requireOwner: [authenticate, authorize('pharmacy')],
+  requireInventory: [authenticate, authorize('admin', 'pharmacy'), inventoryAccess],
+};

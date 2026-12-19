@@ -13,7 +13,7 @@ document.body.innerHTML = `<main class="api-page">
 <div id="mfa" class="hidden"><h3>Thiết lập ứng dụng xác thực</h3>
 <p>Thêm tài khoản bằng khóa sau trong ứng dụng Authenticator, rồi nhập mã 6 chữ số.</p>
 <code id="mfaSecret"></code><form id="mfaForm"><label>Mã xác thực<input name="code" required pattern="[0-9]{6}" maxlength="6" inputmode="numeric" autocomplete="one-time-code"></label><button type="submit">Xác nhận MFA</button></form></div></section>
-<div id="workspace" class="hidden"><button id="reload">Tải lại dữ liệu</button><p id="stats"></p>
+<div id="workspace" class="hidden"><button id="reload">Tải lại dữ liệu</button><p id="stats"></p><section><h2>Phản ánh và phản hồi</h2><div id="feedback"></div></section>
 <section><h2>Hồ sơ nhà thuốc</h2><div id="stores"></div></section>
 <section><h2>Tài khoản</h2><div id="accounts"></div></section>
 <section><h2>Danh mục thuốc dùng chung</h2><form id="medicineForm">
@@ -48,7 +48,26 @@ async function openWorkspace() {
   $('#auth').classList.add('hidden'); $('#workspace').classList.remove('hidden'); $('#logout').classList.remove('hidden');
   await reload();
 }
+async function loadFeedback() {
+  const { data } = await apiRequest('/api/care/feedback');
+  $('#feedback').innerHTML = data.map(item => `<article>
+    <strong>${esc(item.email)} · ${esc(item.role)}</strong>
+    <small>${esc(new Date(item.created_at).toLocaleString('vi-VN'))}</small>
+    <p>${esc(item.body)}</p><button data-feedback="${item.id}" data-resolved="${item.resolved}">
+    ${item.resolved ? 'Đã xử lý · Mở lại' : 'Đánh dấu đã xử lý'}</button></article>`).join('') || 'Chưa có phản ánh.';
+}
+$('#feedback').onclick = async event => {
+  const button = event.target.closest('[data-feedback]');
+  if (!button) return;
+  try {
+    await apiRequest('/api/care/feedback/' + button.dataset.feedback, {
+      method: 'PATCH', body: { resolved: button.dataset.resolved === '0' }
+    });
+    await loadFeedback();
+  } catch (error) { status.textContent = error.message; }
+};
 async function reload() {
+  await loadFeedback();
   const [accounts, stores, catalog] = await Promise.all([
     allPages('/api/admin/accounts'), allPages('/api/admin/pharmacies?status=all'), allPages('/api/medicines'),
   ]);

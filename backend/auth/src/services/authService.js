@@ -22,7 +22,7 @@ const buildAuthResult = async (user) => ({
   expiresIn: accessTokenTtl()
 });
 
-const register = async ({ email, password, role }) => {
+const register = async ({ email, password, role, name }) => {
   const assignedRole = role || Roles.CUSTOMER;
   const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : email;
 
@@ -37,7 +37,7 @@ const register = async ({ email, password, role }) => {
   }
 
   const passwordHash = await hashPassword(password);
-  const payload = { email: normalizedEmail, password: passwordHash, role: assignedRole };
+  const payload = { ...(name ? { name } : {}), email: normalizedEmail, password: passwordHash, role: assignedRole };
   if (!env.refreshTokensEnabled) {
     // Preserve the original non-refresh contract when the feature is disabled.
     return buildAuthResult(await User.create(payload));

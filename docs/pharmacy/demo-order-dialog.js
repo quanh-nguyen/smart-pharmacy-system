@@ -1,6 +1,7 @@
+import { apiEnabled } from '../api-client.js';
 import { escapeHtml as esc } from '../api-ui.js';
 import { invoiceMarkup } from '../invoice-markup.js';
-import { advanceDemoOrder, invoiceData, listDemoOrders, sendDemoOrder, watchDemoOrders } from '../messaging-demo/workflow.js?v=health-all-1';
+import { advanceDemoOrder, invoiceData, listDemoOrders, sendDemoOrder, watchDemoOrders } from '../order-service.js';
 
 const storageKey = 'smartPharmacyManualDemoOrders_v1';
 const money = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' });
@@ -27,12 +28,12 @@ export function installDemoOrderDialog({ getOwnerEmail, getPharmacy, onConfirmed
     review.hidden = stage !== 'review';
     invoice.hidden = stage !== 'invoice';
     document.querySelector('#createDemoOrderTitle').textContent = {
-      edit: 'Tạo đơn hàng', review: 'Kiểm tra lại đơn hàng', invoice: 'Hóa đơn demo',
+      edit: 'Tạo đơn hàng', review: 'Kiểm tra lại đơn hàng', invoice: 'Hóa đơn',
     }[stage];
     document.querySelector('#createDemoOrderHint').textContent = {
-      edit: 'Chỉ dùng dữ liệu mẫu. Bấm Kiểm tra đơn hàng để gửi bản kiểm tra cho khách.',
-      review: 'Khách hàng phải xác nhận trước khi nhà thuốc phát hành hóa đơn demo.',
-      invoice: 'Đơn đã lưu trong lịch sử trên trình duyệt này.',
+      edit: 'Bấm Kiểm tra đơn hàng để gửi bản kiểm tra cho khách.',
+      review: 'Khách hàng phải xác nhận trước khi nhà thuốc phát hành hóa đơn.',
+      invoice: 'Đơn đã lưu trong lịch sử bán hàng.',
     }[stage];
   }
 
@@ -73,6 +74,7 @@ export function installDemoOrderDialog({ getOwnerEmail, getPharmacy, onConfirmed
   }
 
   function readOrders() {
+    if (apiEnabled) return [];
     const orders = JSON.parse(localStorage.getItem(storageKey) || '[]');
     if (!Array.isArray(orders)) throw new Error('Invalid order storage');
     return orders;
@@ -152,7 +154,7 @@ export function installDemoOrderDialog({ getOwnerEmail, getPharmacy, onConfirmed
 
   document.querySelector('#closeDemoOrderButton').onclick = () => dialog.close();
   document.querySelector('#closeSavedInvoiceButton').onclick = () => dialog.close();
-  document.querySelector('#logoutButton').addEventListener('click', () => {
+  document.querySelector('#logoutButton, #logout').addEventListener('click', () => {
     draft = null;
     history.replaceChildren();
     history.onclick = null;
@@ -161,10 +163,10 @@ export function installDemoOrderDialog({ getOwnerEmail, getPharmacy, onConfirmed
   });
   dialog.addEventListener('close', () => { draft = null; });
   document.querySelector('#editDemoOrderButton').onclick = () => dialog.close();
-  publish.onclick = () => {
+  publish.onclick = async () => {
     if (!draft) return;
     try {
-      advanceDemoOrder(draft.id, 'pharmacy', getOwnerEmail());
+      await advanceDemoOrder(draft.id, 'pharmacy', getOwnerEmail());
       dialog.close();
       onConfirmed();
     } catch (error) {
@@ -176,7 +178,7 @@ export function installDemoOrderDialog({ getOwnerEmail, getPharmacy, onConfirmed
     showStage('review');
     document.querySelector('#editDemoOrderButton').textContent = 'Đóng';
     publish.disabled = order.state !== 'customer_confirmed';
-    reviewStatus.textContent = publish.disabled ? 'Đã gửi bản kiểm tra. Đang chờ khách xác nhận.' : 'Khách đã xác nhận. Bạn có thể phát hành hóa đơn demo.';
+    reviewStatus.textContent = publish.disabled ? 'Đã gửi bản kiểm tra. Đang chờ khách xác nhận.' : 'Khách đã xác nhận. Bạn có thể phát hành hóa đơn.';
     document.querySelector('#reviewDemoOrderContent').innerHTML = `
       <div class="order-review-info"><div><strong>Nhà thuốc</strong><p>${esc(order.pharmacy.name)}</p><p>${esc(order.pharmacy.address)}</p></div>
         <div><strong>Khách hàng</strong><p>${esc(order.customer || 'Khách lẻ')}</p><p>${esc(order.customerEmail)}</p></div>
@@ -204,7 +206,7 @@ export function installDemoOrderDialog({ getOwnerEmail, getPharmacy, onConfirmed
   });
   form.addEventListener('input', updateTotal);
   form.elements.fulfillment.addEventListener('change', updateAddressField);
-  form.onsubmit = event => {
+  form.onsubmit = async event => {
     event.preventDefault();
     const ownerEmail = getOwnerEmail();
     if (!ownerEmail) { dialog.close(); return; }
@@ -243,7 +245,7 @@ export function installDemoOrderDialog({ getOwnerEmail, getPharmacy, onConfirmed
       },
     };
     try {
-      draft = sendDemoOrder(order);
+      draft = await sendDemoOrder(order);
       showReview(draft);
       document.querySelector('#editDemoOrderButton').focus();
     } catch (error) {

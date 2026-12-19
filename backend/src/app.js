@@ -7,6 +7,7 @@ const { createApp: createAuthApp } = require('../auth/src/app');
 function createApp({ redisClient = null } = {}) {
   return createAuthApp({ redisClient,
     helmetOptions: {
+      referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
       // The existing Leaflet frontend loads public fonts, tiles and map services.
       contentSecurityPolicy: { directives: {
         'script-src': ["'self'", "'wasm-unsafe-eval'", 'https://unpkg.com', 'https://cdn.jsdelivr.net'],
@@ -20,6 +21,7 @@ function createApp({ redisClient = null } = {}) {
       } },
     },
     mountApplicationRoutes(app) {
+      app.use('/api/messaging', require('./messaging'));
       app.use('/api', express.json({ limit: '1mb', strict: true }));
       app.use('/api', (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
       app.get('/api/health', async (_req, res) => {
@@ -31,7 +33,7 @@ function createApp({ redisClient = null } = {}) {
         res.status(ready ? 200 : 503).json({ success: ready, status: ready ? 'ready' : 'not_ready' });
       });
       app.use('/api', require('./routes'));
-      app.use('/api/messaging', require('./messaging'));
+      app.use('/api/care', require('./care'));
       app.use('/api/pharmacies', require('../catalog/src/modules/pharmacies/pharmacies.routes'));
       app.use('/api/admin/pharmacies', require('../catalog/src/modules/pharmacies/pharmacies.admin.routes'));
       app.use('/api/medicines', require('../catalog/src/modules/medicines/medicines.routes'));
@@ -45,6 +47,7 @@ function createApp({ redisClient = null } = {}) {
         res.type('application/javascript').set('Cache-Control', 'no-store')
           .send('window.SMART_PHARMACY_CONFIG = Object.freeze({ apiBaseUrl: "" });');
       });
+      app.use('/vendor/leaflet', express.static(path.dirname(require.resolve('leaflet'))));
       app.use(express.static(path.join(__dirname, '../../docs'), { index: 'index.html' }));
       // Translate the imported modules' operational errors to the Auth error contract.
       app.use((error, _req, _res, next) => {
