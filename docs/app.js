@@ -20,6 +20,8 @@ import { findNearbyPharmacies, prefetchNearbyPharmacies } from "./nearby-search.
   if (apiEnabled) {
     $('#customerFeedbackDialog .feedback-hint').textContent = 'Phản ánh được gửi đến quản trị viên cùng email tài khoản của bạn.';
   }
+  const guide = $('.demo-guide');
+  if (guide) guide.hidden = apiEnabled;
   const getEmail = () => apiEnabled ? customer()?.email : jsonRead(STORE.profile, null)?.email;
   installDemoFeedback($('#customerFeedbackButton'), $('#customerFeedbackDialog'), 'customer', getEmail);
   if (apiEnabled) {

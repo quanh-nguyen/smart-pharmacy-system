@@ -397,3 +397,9 @@ body{font-family:var(--font);font-size:17px;line-height:1.6}
 }
 
 @media(min-width:801px) and (max-width:1250px){ .header-inner { gap: 20px; } .primary-nav { gap: 18px; } .header-cta { display: none; } }
+
+.demo-guide { margin-top: 1rem; font-size: .94rem; line-height: 1.6; overflow-wrap: anywhere; }
+.demo-guide summary { cursor: pointer; font-weight: 600; }
+.demo-guide p, .demo-guide ul { margin: .65rem 0; }
+.demo-guide ul { padding-left: 1.25rem; }
+.demo-guide a { text-decoration: underline; text-underline-offset: .18em; }
