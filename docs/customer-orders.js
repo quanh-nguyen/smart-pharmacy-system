@@ -53,7 +53,9 @@ export function installCustomerOrders(getEmail) {
 
   button.onclick = () => {
     if (!getEmail()) {
-      document.querySelector('[data-profile-status]').textContent = 'Hãy đăng nhập để nhận và xác nhận đơn hàng.';
+      document.querySelector('[data-profile-status]').textContent = apiEnabled
+        ? 'Hãy đăng nhập để nhận và xác nhận đơn hàng.'
+        : 'Hãy tạo hồ sơ demo có email để nhận và xác nhận đơn hàng.';
       document.querySelector('[data-signin]').click(); return;
     }
     try { render(); status.textContent = ''; dialog.showModal(); dialog.dispatchEvent(new Event('load-orders')); }

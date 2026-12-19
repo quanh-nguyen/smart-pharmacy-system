@@ -10,9 +10,10 @@ document.body.innerHTML = `<main class="api-page">
 <header><div><a href="../index.html">← Tìm nhà thuốc</a><h1>Thông tin nhà thuốc</h1></div><button id="logout" class="hidden">Đăng xuất</button></header>
 <p id="status" role="status"></p>
 <section id="auth"><h2>Đăng nhập hoặc tạo tài khoản chủ nhà thuốc</h2><form id="ownerAuthForm">
-<label>Họ tên<input name="name" maxlength="80"></label><label>Email<input name="email" type="email" required autocomplete="username"></label>
+<label>Email<input name="email" type="email" required autocomplete="username"></label>
 <label>Mật khẩu<input name="password" type="password" required minlength="8" maxlength="72" autocomplete="current-password"></label>
 <label>Thao tác<select name="mode"><option value="login">Đăng nhập</option><option value="register">Tạo tài khoản</option></select></label>
+<label class="hidden">Họ tên<input name="name" maxlength="80" disabled></label>
 <button type="submit">Tiếp tục</button></form></section>
 <div id="workspace" class="hidden"><section><h2>Hồ sơ nhà thuốc</h2><p id="verification" class="notice"></p><button id="reload">Tải lại</button><form id="profileForm">
 <label>Tên nhà thuốc<input name="name" required maxlength="150"></label><label>Địa chỉ<input name="address" required maxlength="255"></label>
@@ -27,11 +28,20 @@ document.body.innerHTML = `<main class="api-page">
 <section><h2>Gửi phản hồi</h2><form id="feedback"><textarea name="body" maxlength="5000" required></textarea>
 <button type="submit">Gửi phản hồi</button></form></section></div></main>`;
 document.body.append(...dialogs);
+document.querySelector('label[for="demoOrderCustomerEmail"]').textContent = 'Email tài khoản khách hàng';
 const $ = selector => document.querySelector(selector); const status = $('#status'); let pharmacy;
-$('#ownerAuthForm').onsubmit = event => submitForm(event, async values => {
+const authForm = $('#ownerAuthForm');
+function updateRegistrationFields() {
+  const name = authForm.elements.name;
+  name.disabled = authForm.elements.mode.value !== 'register';
+  name.parentElement.classList.toggle('hidden', name.disabled);
+}
+authForm.elements.mode.addEventListener('change', updateRegistrationFields);
+updateRegistrationFields();
+authForm.onsubmit = event => submitForm(event, async values => {
  const data = await signIn(values.email, values.password, { register: values.mode === 'register', role: 'PHARMACY', name: values.name });
  if (data.user?.role !== 'PHARMACY') { await signOut(); throw new Error('Hãy dùng tài khoản chủ nhà thuốc.'); }
- event.target.reset(); await openWorkspace();
+ event.target.reset(); updateRegistrationFields(); await openWorkspace();
 }, status);
 const loadStore = installStoreOrders($('#storeOrders'), status);
 const historyView = installDemoOrderDialog({

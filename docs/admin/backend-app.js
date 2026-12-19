@@ -13,7 +13,7 @@ document.body.innerHTML = `<main class="api-page">
 <div id="mfa" class="hidden"><h3>Thiết lập ứng dụng xác thực</h3>
 <p>Thêm tài khoản bằng khóa sau trong ứng dụng Authenticator, rồi nhập mã 6 chữ số.</p>
 <code id="mfaSecret"></code><form id="mfaForm"><label>Mã xác thực<input name="code" required pattern="[0-9]{6}" maxlength="6" inputmode="numeric" autocomplete="one-time-code"></label><button type="submit">Xác nhận MFA</button></form></div></section>
-<div id="workspace" class="hidden"><button id="reload">Tải lại dữ liệu</button><p id="stats"></p><section><h2>Phản ánh và phản hồi</h2><div id="feedback"></div></section>
+<div id="workspace" class="hidden"><button id="reload">Tải lại dữ liệu</button><p id="stats"></p>
 <section><h2>Hồ sơ nhà thuốc</h2><div id="stores"></div></section>
 <section><h2>Tài khoản</h2><div id="accounts"></div></section>
 <section><h2>Danh mục thuốc dùng chung</h2><form id="medicineForm">
@@ -22,6 +22,7 @@ document.body.innerHTML = `<main class="api-page">
 <label>Dạng bào chế<input name="dosage_form" maxlength="50"></label><label>Nhóm thuốc<input name="category" maxlength="80"></label>
 <label>Đơn vị<input name="unit" maxlength="30"></label><label>Loại thuốc<select name="is_prescription"><option value="0">Không kê đơn</option><option value="1">Kê đơn</option></select></label>
 <button type="submit">Lưu thuốc</button><button type="reset">Hủy chỉnh sửa</button></form><div id="medicines"></div></section>
+<section><h2>Phản ánh và phản hồi</h2><div id="feedback"></div></section>
 </div></main>`;
 const $ = selector => document.querySelector(selector), status = $('#status');
 let enrollmentToken, medicines = [], pharmacies = [];

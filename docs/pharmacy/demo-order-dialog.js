@@ -28,12 +28,12 @@ export function installDemoOrderDialog({ getOwnerEmail, getPharmacy, onConfirmed
     review.hidden = stage !== 'review';
     invoice.hidden = stage !== 'invoice';
     document.querySelector('#createDemoOrderTitle').textContent = {
-      edit: 'Tạo đơn hàng', review: 'Kiểm tra lại đơn hàng', invoice: 'Hóa đơn',
+      edit: 'Tạo đơn hàng', review: 'Kiểm tra lại đơn hàng', invoice: apiEnabled ? 'Hóa đơn' : 'Hóa đơn demo',
     }[stage];
     document.querySelector('#createDemoOrderHint').textContent = {
-      edit: 'Bấm Kiểm tra đơn hàng để gửi bản kiểm tra cho khách.',
-      review: 'Khách hàng phải xác nhận trước khi nhà thuốc phát hành hóa đơn.',
-      invoice: 'Đơn đã lưu trong lịch sử bán hàng.',
+      edit: (apiEnabled ? '' : 'Chỉ dùng dữ liệu mẫu. ') + 'Bấm Kiểm tra đơn hàng để gửi bản kiểm tra cho khách.',
+      review: apiEnabled ? 'Khách hàng phải xác nhận trước khi nhà thuốc phát hành hóa đơn.' : 'Khách hàng phải xác nhận trước khi nhà thuốc phát hành hóa đơn demo.',
+      invoice: apiEnabled ? 'Đơn đã lưu trong lịch sử bán hàng.' : 'Đơn đã lưu trong lịch sử trên trình duyệt này.',
     }[stage];
   }
 
@@ -178,7 +178,8 @@ export function installDemoOrderDialog({ getOwnerEmail, getPharmacy, onConfirmed
     showStage('review');
     document.querySelector('#editDemoOrderButton').textContent = 'Đóng';
     publish.disabled = order.state !== 'customer_confirmed';
-    reviewStatus.textContent = publish.disabled ? 'Đã gửi bản kiểm tra. Đang chờ khách xác nhận.' : 'Khách đã xác nhận. Bạn có thể phát hành hóa đơn.';
+    reviewStatus.textContent = publish.disabled ? 'Đã gửi bản kiểm tra. Đang chờ khách xác nhận.' :
+      (apiEnabled ? 'Khách đã xác nhận. Bạn có thể phát hành hóa đơn.' : 'Khách đã xác nhận. Bạn có thể phát hành hóa đơn demo.');
     document.querySelector('#reviewDemoOrderContent').innerHTML = `
       <div class="order-review-info"><div><strong>Nhà thuốc</strong><p>${esc(order.pharmacy.name)}</p><p>${esc(order.pharmacy.address)}</p></div>
         <div><strong>Khách hàng</strong><p>${esc(order.customer || 'Khách lẻ')}</p><p>${esc(order.customerEmail)}</p></div>

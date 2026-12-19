@@ -65,16 +65,3 @@
 .customer-feedback-dialog textarea { width: 100%; min-height: 150px; padding: 12px; resize: vertical; border: 1px solid #cfdadd; border-radius: 10px; font: inherit; color: inherit; }
 .customer-feedback-dialog .feedback-hint { margin: 0; }
 .customer-feedback-dialog [role=status] { overflow-wrap: anywhere; }
-
-#customerOrdersDialog .hidden { display: none; }
-#customerOrdersDialog .api-shopping-panel { margin-block: 1.5rem; }
-#customerOrdersDialog .api-shopping-panel :is(button, input),
-#customerOrdersDialog #customerOrderHistory button {
-  padding: .55rem .8rem;
-  border: 1px solid #cad8da;
-  border-radius: .6rem;
-  color: inherit;
-  background: white;
-  max-width: 100%;
-}
-#customerOrdersDialog .api-shopping-panel button { cursor: pointer; }

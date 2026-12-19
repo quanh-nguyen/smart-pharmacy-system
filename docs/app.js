@@ -20,8 +20,6 @@ import { findNearbyPharmacies, prefetchNearbyPharmacies } from "./nearby-search.
   if (apiEnabled) {
     $('#customerFeedbackDialog .feedback-hint').textContent = 'Phản ánh được gửi đến quản trị viên cùng email tài khoản của bạn.';
   }
-  const guide = $('.demo-guide');
-  if (guide) guide.hidden = apiEnabled;
   const getEmail = () => apiEnabled ? customer()?.email : jsonRead(STORE.profile, null)?.email;
   installDemoFeedback($('#customerFeedbackButton'), $('#customerFeedbackDialog'), 'customer', getEmail);
   if (apiEnabled) {
@@ -80,6 +78,11 @@ import { findNearbyPharmacies, prefetchNearbyPharmacies } from "./nearby-search.
   script.src = leafletBase + '/leaflet.js';
   script.integrity = 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=';
   script.crossOrigin = 'anonymous';
+  let mapLibraryFailed = false;
+  script.onerror = () => {
+    mapLibraryFailed = true;
+    if (state.route === 'search' && !state.map) initMap();
+  };
   script.onload = () => {
     if (state.route !== 'search') return;
     initMap();
@@ -88,7 +91,13 @@ import { findNearbyPharmacies, prefetchNearbyPharmacies } from "./nearby-search.
   document.head.append(css, script);
   function initMap() {
     const root = $('#search-map'); if (!root || state.map) return state.map;
-    if (!window.L) { $('[data-map-help]').textContent = 'Đang tải bản đồ. Bạn vẫn có thể tìm nhà thuốc.'; setStatus('[data-map-status]', 'Thư viện bản đồ chưa tải được.'); return null; }
+    if (!window.L) {
+      $('[data-map-help]').textContent = mapLibraryFailed
+        ? 'Không tải được Leaflet. Kiểm tra kết nối CDN rồi tải lại trang.'
+        : 'Đang tải bản đồ. Bạn vẫn có thể tìm nhà thuốc.';
+      setStatus('[data-map-status]', 'Thư viện bản đồ chưa tải được.');
+      return null;
+    }
     state.map = L.map(root, { scrollWheelZoom: false }).setView([16.2, 106.2], 5);
     $('[data-map-help]').textContent = 'Chạm hoặc nhấn vào bản đồ để chọn điểm tìm kiếm.';
     const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { referrerPolicy: 'strict-origin-when-cross-origin', maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors' }).addTo(state.map);
@@ -257,7 +266,7 @@ import { findNearbyPharmacies, prefetchNearbyPharmacies } from "./nearby-search.
     const grid=document.createElement('div');grid.className='detail-grid';const info=document.createElement('section');info.className='detail-card';const heading=document.createElement('h2');heading.textContent='Thông tin có trên bản đồ';info.append(heading);const dl=document.createElement('dl');dl.className='detail-info';[['Địa chỉ',p.address],['Điện thoại',p.phone],['Giờ hoạt động',p.hours],['Khoảng cách',p.distance!=null?distanceLabel(p.distance):'']].forEach(([k,v])=>{if(v){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;dl.append(dt,dd);}});info.append(dl);
     const about=document.createElement('section');about.className='detail-card';const aboutHeading=document.createElement('h2');aboutHeading.textContent='Nguồn thông tin';const text=document.createElement('p');text.className='detail-intro';text.textContent='Thông tin do cộng đồng OpenStreetMap cung cấp và có thể thiếu hoặc chưa cập nhật.';const actions=document.createElement('div');actions.className='detail-actions';
     if(p.phone){const call=document.createElement('a');call.className='button button-primary';call.href=`tel:${encodeURIComponent(p.phone)}`;call.textContent='Gọi nhà thuốc';actions.append(call);}
-    const chat=document.createElement('button');chat.type='button';chat.className='button button-secondary';chat.textContent=apiEnabled && !p.storeId ? 'Chưa nhận tin' : 'Nhắn tin';chat.disabled=apiEnabled && !p.storeId;chat.addEventListener('click',()=>startConversation(p));actions.append(chat);
+    const chat=document.createElement('button');chat.type='button';chat.className='button button-secondary';chat.textContent=!apiEnabled ? 'Nhắn tin (DEMO)' : p.storeId ? 'Nhắn tin' : 'Chưa nhận tin';chat.disabled=apiEnabled && !p.storeId;chat.addEventListener('click',()=>startConversation(p));actions.append(chat);
     const direction=document.createElement('button');direction.type='button';direction.className='button button-secondary';direction.textContent='Tính đường đi';direction.addEventListener('click',()=>getDirections(p));actions.append(direction);
     about.append(aboutHeading,text,actions);grid.append(info,about);root.append(ey,title,grid);if(location.hash!==`#detail/${encodeURIComponent(p.id)}`)routeLink(`detail/${encodeURIComponent(p.id)}`);
   }
@@ -381,7 +390,7 @@ import { findNearbyPharmacies, prefetchNearbyPharmacies } from "./nearby-search.
   function renderConversations() {
     const root=$('[data-conversations]');root.replaceChildren();const q=$('.conversation-search input').value.trim().toLocaleLowerCase('vi');
     const matches=state.conversations.filter(c=>`${c.pharmacyName} ${c.address} ${c.messages.at(-1)?.text||''}`.toLocaleLowerCase('vi').includes(q));
-    if(!matches.length){const box=document.createElement('div');box.className='empty-state compact';const h=document.createElement('h2');h.textContent=q?'Không tìm thấy cuộc trò chuyện':'Chưa có cuộc trò chuyện';const p=document.createElement('p');p.textContent=q?'Thử từ khóa khác.':'Mở một nhà thuốc từ kết quả rồi chọn Nhắn tin.';box.append(h,p);root.append(box);}
+    if(!matches.length){const box=document.createElement('div');box.className='empty-state compact';const h=document.createElement('h2');h.textContent=q?'Không tìm thấy cuộc trò chuyện':'Chưa có cuộc trò chuyện';const p=document.createElement('p');p.textContent=q?'Thử từ khóa khác.':'Mở một nhà thuốc từ kết quả rồi chọn Nhắn tin.' + (apiEnabled ? '' : ' Hội thoại được lưu cục bộ dạng DEMO.');box.append(h,p);root.append(box);}
     matches.forEach(c=>{const b=document.createElement('button');b.type='button';b.className='conversation-item';b.setAttribute('aria-current',String(state.conversation?.id===c.id));const a=document.createElement('span');a.className='avatar';a.textContent='+';a.setAttribute('aria-hidden','true');const copy=document.createElement('span');copy.className='conversation-item-copy';const top=document.createElement('span');top.className='conversation-item-top';const name=document.createElement('strong');name.textContent=c.pharmacyName;const time=document.createElement('time');time.textContent=new Date(c.updatedAt).toLocaleDateString('vi-VN');top.append(name,time);const last=document.createElement('p');last.textContent=c.messages.at(-1)?.text|| (c.messages.at(-1)?.image?'Đã gửi ảnh':'Bắt đầu trò chuyện');copy.append(top,last);b.append(a,copy);b.addEventListener('click',()=>apiEnabled ? refreshChat(c.id).catch(chatError) : selectConversation(c));root.append(b);});
     if (apiEnabled) {
       $('[data-demo-chip]').hidden = true;
@@ -391,7 +400,7 @@ import { findNearbyPharmacies, prefetchNearbyPharmacies } from "./nearby-search.
     $('[data-demo-chip]').hidden=false;setStatus('[data-chat-status]','DEMO · Hội thoại và ảnh chỉ lưu trên thiết bị này; nhà thuốc có thể xem trong Hộp thư trên cùng trình duyệt.','warning');
   }
   function selectConversation(c) { state.conversation=c;$('.chat-panel').closest('[data-messenger]').dataset.chatOpen='true';$('[data-chat-title]').textContent=c.pharmacyName;$('[data-chat-subtitle]').textContent=c.address||'Hội thoại demo lưu trên thiết bị';const link=$('[data-chat-detail]');link.hidden=false;link.onclick=e=>{e.preventDefault();const p=state.pharmacies.find(x=>x.id===c.pharmacyId);if(p)renderDetail(p);else routeLink('search');};$('[data-message-form] textarea').disabled=false;renderMessages();renderConversations(); }
-  function renderMessages() {const root=$('[data-messages]');root.replaceChildren();const msgs=state.conversation?.messages||[];if(!msgs.length){const empty=document.createElement('div');empty.className='empty-state';const h=document.createElement('h2');h.textContent='Bắt đầu cuộc trò chuyện';const p=document.createElement('p');p.textContent='Gửi tin nhắn đầu tiên cho nhà thuốc.';empty.append(h,p);root.append(empty);return;}msgs.forEach(m=>appendMessage(m));root.scrollTop=root.scrollHeight;}
+  function renderMessages() {const root=$('[data-messages]');root.replaceChildren();const msgs=state.conversation?.messages||[];if(!msgs.length){const empty=document.createElement('div');empty.className='empty-state';const h=document.createElement('h2');h.textContent='Bắt đầu cuộc trò chuyện';const p=document.createElement('p');p.textContent=apiEnabled?'Gửi tin nhắn đầu tiên cho nhà thuốc.':'Đây là mô phỏng frontend. Nhà thuốc xem tin nhắn trong Hộp thư trên cùng trình duyệt.';empty.append(h,p);root.append(empty);return;}msgs.forEach(m=>appendMessage(m));root.scrollTop=root.scrollHeight;}
   function appendMessage(m) {const root=$('[data-messages]'),bubble=document.createElement('article');bubble.className='message'+(m.from==='pharmacy'?'':' is-own');if(m.text){const body=document.createElement('div');body.textContent=m.text;bubble.append(body);}if(m.image || m.imageId){const img=document.createElement('img');img.className='message-image';if(m.imageId)loadImage(img,m.imageId);else img.src=m.image;img.alt=m.imageName||'Ảnh demo';img.addEventListener('click',()=>openImage(img.src,img.alt));bubble.append(img);}const time=document.createElement('time');time.textContent=new Date(m.createdAt).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'});bubble.append(time);root.append(bubble);}
   $('.conversation-search input').addEventListener('input',renderConversations);$('[data-refresh-conversations]').addEventListener('click',()=>{if(apiEnabled)return refreshChat().catch(chatError);state.conversations=jsonRead(STORE.chats,[]);renderConversations();});
   $('[data-back-conversations]').addEventListener('click',()=>{$('[data-messenger]').dataset.chatOpen='false';});
