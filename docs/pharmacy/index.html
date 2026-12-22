@@ -77,7 +77,7 @@
             <div class="field full"><label for="profileAddress">Địa chỉ <span>*</span></label><input id="profileAddress" maxlength="250" required placeholder="Số nhà, đường, phường/xã, quận/huyện"></div>
             <div class="field full"><label>Chọn vị trí chính xác trên bản đồ <span>*</span></label><div id="pharmacyLocationMap" style="height:300px;border:1px solid #d7e0eb;border-radius:10px;overflow:hidden"></div><small>Bấm lên bản đồ để đặt ghim tại vị trí nhà thuốc. Có thể kéo ghim để điều chỉnh.</small><input id="profileLat" type="hidden"><input id="profileLng" type="hidden"><span id="profileCoordinates" class="field-hint">Chưa chọn vị trí.</span><div class="existing-pharmacy-match" style="margin-top:12px;padding:12px;border:1px solid #dce6f4;border-radius:10px;background:#f8fbff"><strong>Nhà thuốc đã có trên bản đồ?</strong><p style="margin:6px 0 10px;font-size:12px;color:#64748b">Chọn nhà thuốc trùng khớp nếu đã có trong danh sách bản đồ. Trường hợp này sẽ liên kết với nhà thuốc hiện hữu, không tạo bản ghi mới và không cần Admin duyệt bổ sung.</p><select id="existingPharmacyMatch" style="width:100%;padding:10px;border:1px solid #d7e0eb;border-radius:8px"><option value="">Đang kiểm tra nhà thuốc gần vị trí đã chọn…</option></select><small id="existingPharmacyMatchNote" class="field-hint">Nếu không tìm thấy nhà thuốc phù hợp, để trống và gửi hồ sơ bổ sung để Admin duyệt.</small></div></div>
             <div class="field full"><label for="profilePhoto">Ảnh mặt tiền / bảng hiệu nhà thuốc <span>*</span></label><input id="profilePhoto" type="file" accept="image/*"><small>Ảnh dùng để Admin xác minh nhà thuốc. Tối đa 2 MB.</small><img id="profilePhotoPreview" alt="Ảnh nhà thuốc xem trước" style="display:none;max-width:260px;max-height:180px;object-fit:cover;border-radius:10px"></div>
-            <div class="field"><label for="profilePhone">Số điện thoại</label><input id="profilePhone" type="tel" maxlength="20" placeholder="Ví dụ: 0901234567"></div>
+            <div class="field"><label for="profilePhone">Số điện thoại <span>*</span></label><input id="profilePhone" type="tel" required maxlength="20" autocomplete="tel" aria-describedby="profilePhoneHint" placeholder="Ví dụ: 0901234567"><small id="profilePhoneHint">Nhập số điện thoại Việt Nam, có thể dùng khoảng trắng, dấu chấm hoặc gạch nối.</small></div>
             <div class="field"><label for="profileHours">Giờ mở cửa</label><input id="profileHours" maxlength="100" placeholder="Ví dụ: 07:00 – 22:00"></div>
             <div class="field full"><label for="profileDescription">Giới thiệu ngắn</label><textarea id="profileDescription" rows="3" maxlength="500" placeholder="Thông tin giới thiệu về hiệu thuốc..."></textarea></div>
             <div class="form-actions full"><span id="profileStatus" role="status"></span><button class="button button-primary" type="submit">Lưu thông tin</button></div>
@@ -89,25 +89,6 @@
     </main>
   </div>
 
-  <div class="modal-backdrop hidden" id="medicineModal" role="dialog" aria-modal="true" aria-labelledby="medicineModalTitle">
-    <div class="modal-card"><div class="modal-heading"><div><p class="eyebrow">DANH MỤC KHO</p><h2 id="medicineModalTitle">Thêm thuốc mới</h2></div><button class="icon-button" id="closeMedicineModal" type="button" aria-label="Đóng">×</button></div>
-      <form id="medicineForm">
-        <input id="medicineOriginalCode" type="hidden">
-        <div class="form-grid">
-          <div class="field"><label for="medicineCode">Mã thuốc <span>*</span></label><input id="medicineCode" required maxlength="24" pattern="[A-Za-z0-9_-]+" placeholder="VD: THUOC001"><small>Chỉ dùng chữ không dấu, số, _ hoặc -.</small></div>
-          <div class="field"><label for="medicineName">Tên thuốc <span>*</span></label><input id="medicineName" required maxlength="120" placeholder="Tên thương mại"></div>
-          <div class="field"><label for="medicineIngredient">Hoạt chất</label><input id="medicineIngredient" maxlength="120" placeholder="Ví dụ: Paracetamol"></div>
-          <div class="field"><label for="medicineCategory">Nhóm thuốc <span>*</span></label><select id="medicineCategory" required><option value="">Chọn nhóm thuốc</option><option>Giảm đau, hạ sốt</option><option>Vitamin và khoáng chất</option><option>Tiêu hóa</option><option>Ho, cảm cúm</option><option>Da liễu</option><option>Vật tư y tế</option><option>Khác</option></select></div>
-          <div class="field"><label for="medicinePrice">Đơn giá (VNĐ) <span>*</span></label><input id="medicinePrice" type="number" min="0" max="999999999" step="1" required placeholder="0"></div>
-          <div class="field"><label for="medicineQuantity">Số lượng tồn <span>*</span></label><input id="medicineQuantity" type="number" min="0" max="100000000" step="1" required placeholder="0"></div>
-          <div class="field"><label for="medicineUnit">Đơn vị tính <span>*</span></label><select id="medicineUnit" required><option value="">Chọn đơn vị</option><option>Hộp</option><option>Vỉ</option><option>Viên</option><option>Chai</option><option>Tuýp</option><option>Gói</option><option>Cái</option></select></div>
-          <div class="field"><label for="medicineExpiry">Hạn sử dụng</label><input id="medicineExpiry" type="date"></div>
-        </div>
-        <p class="form-error hidden" id="medicineFormError" role="alert"></p>
-        <div class="modal-actions"><button class="button button-ghost" id="cancelMedicine" type="button">Hủy</button><button class="button button-primary" type="submit" id="saveMedicine">Lưu thuốc</button></div>
-      </form>
-    </div>
-  </div>
   <dialog class="pm-image-viewer" id="pharmacyImageViewer"><button type="button" class="button button-ghost" data-close-image aria-label="Đóng ảnh">Đóng</button><img alt="Ảnh trong hội thoại"></dialog>
   <div class="toast hidden" id="toast" role="status"></div>
 </body>
