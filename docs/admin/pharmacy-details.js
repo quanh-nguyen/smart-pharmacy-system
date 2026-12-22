@@ -56,6 +56,10 @@ function openingHours(pharmacy) {
 function photoUrl(pharmacy) {
   const value = pharmacy.image_url || pharmacy.imageUrl || pharmacy.image || pharmacy.photo;
   if (typeof value !== 'string' || !value.trim()) return null;
+  const dataImage = value.match(/^data:image\/(?:png|jpeg|webp|gif);base64,((?:[a-z0-9+/]{4})*(?:[a-z0-9+/]{2}==|[a-z0-9+/]{3}=)?)$/i);
+  if (dataImage?.[1]) {
+    try { if (atob(dataImage[1]).length) return value; } catch { return null; }
+  }
   try {
     const url = new URL(value, document.baseURI);
     return ['https:', 'http:'].includes(url.protocol) ? url.href : null;
