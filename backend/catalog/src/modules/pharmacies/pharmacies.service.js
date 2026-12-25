@@ -53,7 +53,9 @@ async function list({ q, district, status, admin = false, openNow, at, sort, pag
 
   const [[{ total }]] = await pool.query(`SELECT COUNT(*) AS total FROM pharmacies p WHERE ${whereSql}`, params);
   const [rows] = await pool.query(
-    `SELECT ${SELECT_FIELDS} FROM pharmacies p WHERE ${whereSql} ORDER BY ${orderSql} LIMIT ? OFFSET ?`,
+    `SELECT ${SELECT_FIELDS}${admin ? ', owner.name AS owner_name, owner.email AS owner_email' : ''}
+     FROM pharmacies p ${admin ? 'LEFT JOIN business_user_profiles owner ON owner.id = p.owner_id' : ''}
+     WHERE ${whereSql} ORDER BY ${orderSql}, p.id LIMIT ? OFFSET ?`,
     [...params, limit, offset]
   );
   return { data: rows.map((r) => decoratePharmacy(r, now)), pagination: pageMeta(page, limit, total) };

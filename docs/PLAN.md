@@ -1,4 +1,4 @@
-# Smart Pharmacy frontend audit and implementation plan
+# PharmaLink frontend audit and implementation plan
 
 ## Audit
 

@@ -19,7 +19,7 @@ async function migrate() {
     }
   }
   await require('../auth/src/scripts/migrate').migrate();
-  for (const file of ['002_catalog.sql', '003_operations.sql', '004_business_users_view.sql', '005_messaging.sql']) {
+  for (const file of ['002_catalog.sql', '003_operations.sql', '004_business_users_view.sql', '005_messaging.sql', '006_care.sql']) {
     const ddl = await fs.readFile(path.join(__dirname, '../sql', file), 'utf8');
     const statements = ddl.replace(/^\s*--.*$/gm, '').split(';').map(s => s.trim()).filter(Boolean);
     for (const sql of statements) await db.queryRaw(sql);
@@ -28,6 +28,7 @@ async function migrate() {
       [name, JSON.stringify({ name, appliedAt: new Date().toISOString() })]);
     console.log(`Applied ${name}`);
   }
+  await require('./manual-order-owner').ensureManualOrderOwner(db);
 }
 if (require.main === module) migrate().catch(error => {
   console.error(`Migration failed: ${error.message}`); process.exitCode = 1;

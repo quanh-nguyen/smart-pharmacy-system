@@ -1,6 +1,6 @@
 const MANIFEST_URL = new URL("./data/pharmacies/index.json", import.meta.url);
 const MANIFEST_TTL_MS = 5 * 60 * 1000;
-const CATALOG_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+// A dated snapshot is still useful when live OSM services are unavailable.
 let manifestPromise;
 let manifestLoadedAt = 0;
 const datasets = new Map();
@@ -59,9 +59,8 @@ function loadManifest() {
       return data.datasets.filter((entry) => validBounds(entry.bounds) &&
         /^[a-z0-9][a-z0-9._-]*\.json$/i.test(entry.file) &&
         Number.isFinite(Date.parse(entry.generatedAt)) &&
-        Date.now() - Date.parse(entry.generatedAt) >= -300000 &&
-        Date.now() - Date.parse(entry.generatedAt) <= CATALOG_MAX_AGE_MS);
-    });
+        Date.parse(entry.generatedAt) > 0);
+    }).catch(error => { manifestPromise = null; throw error; });
   }
   return manifestPromise;
 }
@@ -104,4 +103,28 @@ export async function findPharmacyCatalog(bounds) {
 // Tải dữ liệu công khai cùng trang, không cần gửi vị trí người dùng đến một dịch vụ tìm kiếm.
 export function prefetchPharmacyCatalog() {
   loadManifest().then((entries) => Promise.allSettled(entries.map(loadDataset))).catch(() => {});
+}
+
+// Use a unique address or store match only. Guessing among branches would send
+// the user to an unrelated location, especially for national chains.
+export async function catalogLocation(query) {
+  const normalize = text => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, ' ').trim();
+  const key = normalize(query);
+  if (key.length < 4) return null;
+  const entries = await loadManifest();
+  const matches = [];
+  for (const entry of entries) {
+    const { elements } = await loadDataset(entry);
+    for (const item of elements) {
+      const tags = item.tags || {};
+      const address = [tags['addr:housenumber'], tags['addr:street'], tags['addr:city']].filter(Boolean).join(', ');
+      if ([tags.name, tags['name:vi'], address].some(value => value && normalize(value) === key)) {
+        const { lat, lon } = getMapCoordinates(item);
+        matches.push({ latitude: lat, longitude: lon, label: tags.name || address });
+        if (matches.length > 1) return null;
+      }
+    }
+  }
+  return matches[0];
 }

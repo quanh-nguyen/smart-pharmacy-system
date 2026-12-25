@@ -7,15 +7,17 @@ const { sequelize } = require('../operations/src/models');
 const lifecycle = require('../auth/src/config/lifecycle');
 let server, io, redisClient, shuttingDown = false;
 
-async function start() {
+async function start({ socketOrigins } = {}) {
   await require('../auth/src/config/db')();
+  await require('../auth/src/db/emailRole')(db);
+  await require('../scripts/manual-order-owner').ensureManualOrderOwner(db);
   await pool.query('SELECT id FROM medicines LIMIT 1');
   await sequelize.authenticate();
   await sequelize.query('SELECT id FROM orders LIMIT 1');
   redisClient = await require('../auth/src/config/redis')();
   await require('../auth/src/utils/password').getDummyHash();
   server = http.createServer(createApp({ redisClient }));
-  io = require('../operations/src/modules/notifications/socket').initSocket(server);
+  io = require('../operations/src/modules/notifications/socket').initSocket(server, socketOrigins);
   require('../operations/src/modules/notifications/notification.listeners').registerOrderListeners();
   await require('../operations/src/modules/prescriptions/prescription.service').recoverStuckJobs();
   server.keepAliveTimeout = 65000; server.headersTimeout = 66000; server.requestTimeout = 30000;

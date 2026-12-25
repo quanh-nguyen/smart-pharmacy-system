@@ -7,17 +7,12 @@ const statusLabels = {
   delivering: 'Đang giao hàng', completed: 'Đã giao thành công', rejected: 'Nhà thuốc từ chối', cancelled: 'Đã hủy'
 };
 const statusOrder = ['pending', 'confirmed', 'preparing', 'delivering', 'completed'];
-const cartKey = 'smartPharmacyApiCart_v1';
-let cart = readCart();
+
+let cart = [];
 let stores = [];
 let activeStore = null;
 let activeInventory = [];
 
-function readCart() {
-  try { const value = JSON.parse(localStorage.getItem(cartKey) || '[]'); return Array.isArray(value) ? value : []; }
-  catch { return []; }
-}
-function saveCart() { localStorage.setItem(cartKey, JSON.stringify(cart)); }
 function cartCount() { return cart.reduce((sum, item) => sum + item.quantity, 0); }
 function cartTotal() { return cart.reduce((sum, item) => sum + item.price * item.quantity, 0); }
 function statusText(status) { return statusLabels[status] || status || 'Chưa xác định'; }
@@ -107,7 +102,7 @@ export function setupCustomerOrdering() {
     const existing = cart.find(item => String(item.pharmacyId) === String(activeStore.id) && String(item.drugId) === String(product.medicine_id));
     if (existing) existing.quantity = Math.min(existing.quantity + 1, Number(product.quantity));
     else cart.push({ pharmacyId: activeStore.id, pharmacyName: activeStore.name, drugId: product.medicine_id, name: product.name, price: Number(product.price), quantity: 1, maxQuantity: Number(product.quantity) });
-    saveCart(); updateCartCount(); status.textContent = `Đã thêm ${product.name} vào giỏ hàng.`;
+     updateCartCount(); status.textContent = `Đã thêm ${product.name} vào giỏ hàng.`;
   });
 
   function updateCartCount() { panel.querySelector('#apiCartCount').textContent = cartCount(); }
@@ -131,7 +126,7 @@ export function setupCustomerOrdering() {
     const item = cart.find(row => `${row.pharmacyId}:${row.drugId}` === key); if (!item) return;
     if (removeButton) cart = cart.filter(row => `${row.pharmacyId}:${row.drugId}` !== key);
     else item.quantity = Math.max(1, Math.min(item.maxQuantity, item.quantity + Number(quantityButton.dataset.qty)));
-    saveCart(); renderCart();
+     renderCart();
   });
 
   cartPanel.addEventListener('submit', async event => {
@@ -144,7 +139,8 @@ export function setupCustomerOrdering() {
         pharmacyId: Number(pharmacyId), items: items.map(item => ({ drugId: Number(item.drugId), quantity: item.quantity })),
         shippingAddress: values.shippingAddress, phone: values.phone,
       } });
-      cart = cart.filter(item => String(item.pharmacyId) !== pharmacyId); saveCart();
+      cart = cart.filter(item => String(item.pharmacyId) !== pharmacyId);
+      cartPanel.classList.add('hidden');
       status.textContent = `Đặt hàng thành công! Mã đơn #${order.id}.`; renderCart(); await renderApiHistory();
     } catch (error) { status.textContent = error.message; submit.disabled = false; submit.textContent = 'Đặt đơn tại nhà thuốc này'; }
   });
