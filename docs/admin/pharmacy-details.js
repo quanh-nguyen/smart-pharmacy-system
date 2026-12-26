@@ -122,7 +122,7 @@ function render(pharmacy, current) {
   image.src = url;
 }
 
-export function openPharmacyDetails(pharmacy, { loadDetails } = {}) {
+export function openPharmacyDetails(pharmacy, { loadDetails, approve } = {}) {
   dialog ||= createDialog();
   const current = ++revision;
   const notice = dialog.querySelector('.pharmacy-detail-notice');
@@ -130,13 +130,37 @@ export function openPharmacyDetails(pharmacy, { loadDetails } = {}) {
   if (!dialog.open) dialog.showModal();
   document.documentElement.classList.add('pharmacy-details-open');
   render(pharmacy, current);
+  const footer = dialog.querySelector('footer');
+  footer.querySelector('[data-approve]')?.remove();
+  if (approve && pharmacy.verification_status !== 'approved') {
+    const button = document.createElement('button');
+    button.dataset.approve = '';
+    button.textContent = 'Duyệt nhà thuốc';
+    footer.prepend(button);
+    button.onclick = async () => {
+      button.disabled = true;
+      button.textContent = 'Đang duyệt…';
+      try {
+        await approve();
+        if (revision === current) dialog.close();
+      } catch (error) {
+        if (revision !== current) return;
+        notice.hidden = false;
+        notice.textContent = error.message;
+        button.disabled = false;
+        button.textContent = 'Duyệt lại';
+      }
+    };
+  }
   if (!loadDetails) return;
   async function load() {
     notice.hidden = false; notice.textContent = 'Đang tải thông tin chi tiết…';
     try {
       const details = await loadDetails();
       if (current !== revision || !dialog.open) return;
-      render({ ...pharmacy, ...details }, current); notice.hidden = true;
+      render({ ...pharmacy, ...details }, current);
+      if (details.verification_status === 'approved') footer.querySelector('[data-approve]')?.remove();
+      if (notice.textContent === 'Đang tải thông tin chi tiết…') notice.hidden = true;
     } catch {
       if (current !== revision || !dialog.open) return;
       notice.textContent = 'Chưa tải được thông tin mới nhất của nhà thuốc. ';

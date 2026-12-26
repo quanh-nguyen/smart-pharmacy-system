@@ -1,0 +1,14 @@
+**
+!backend/
+!backend/**
+!docs/
+!docs/**
+**/node_modules
+**/.env*
+**/*.pem
+**/*.key
+**/uploads
+**/coverage
+**/tests
+**/*.log
+backend/compose.yaml

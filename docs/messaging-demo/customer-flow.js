@@ -62,8 +62,7 @@ export function installCustomerDemoFlow(getEmail) {
     profileStatus.textContent = '';
     try {
       const saved = customerProfile(email);
-      for (const key of ['phone', 'address', 'history', 'allergies', 'shareWith']) profileForm.elements[key].value = saved[key] || '';
-      profileForm.elements.consent.checked = Boolean(saved.shareWith);
+      for (const key of ['phone', 'address', 'history', 'allergies']) profileForm.elements[key].value = saved[key] || '';
     } catch {
       profileStatus.textContent = 'Không đọc được hồ sơ đã lưu.';
     }

@@ -3,6 +3,7 @@ const { Roles, SELF_REGISTERABLE_ROLES } = require('../constants/roles');
 const { emailSchema, passwordSchema } = require('./commonSchemas');
 
 const registerSchema = z.object({
+  name: z.string().trim().min(1).max(80).optional(),
   email: emailSchema,
   password: passwordSchema,
   role: z.preprocess(
@@ -14,6 +15,7 @@ const registerSchema = z.object({
 }).strict();
 
 const loginSchema = z.object({
+  role: z.enum(Object.values(Roles)).optional(),
   totp: z.string().regex(/^\d{6}$/).optional(),
   email: emailSchema,
   password: z.string().min(1, 'Mật khẩu là bắt buộc.').max(1024)

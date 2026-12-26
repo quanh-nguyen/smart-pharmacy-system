@@ -5,6 +5,7 @@ const sequelize = new Sequelize(db.name, db.user, db.password, {
   host: db.host,
   port: db.port,
   dialect: 'mysql',
+  dialectOptions: require('../../../src/mysql-tls')(),
   logging: db.logging ? console.log : false,
   timezone: '+07:00', // lưu DATETIME theo giờ Việt Nam
   pool: { max: 10, min: 0, idle: 10000 },
@@ -20,6 +21,7 @@ async function ensureDatabase() {
   if (!/^[A-Za-z0-9_]+$/.test(db.name)) throw new Error('DB_NAME chỉ gồm chữ, số, dấu _');
   const mysql = require('mysql2/promise');
   const conn = await mysql.createConnection({
+    ...require('../../../src/mysql-tls')(),
     host: db.host, port: db.port, user: db.user, password: db.password,
   });
   await conn.query(
