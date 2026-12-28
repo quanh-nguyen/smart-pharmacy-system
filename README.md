@@ -65,6 +65,15 @@ Mở [ứng dụng](http://localhost:3000/) và [kiểm tra API](http://localhos
 
 Trong thư mục `backend`, chạy `npm test` cho các bộ kiểm thử Node.js. Dùng cơ sở dữ liệu thử nghiệm đã chạy migration cho `npm run test:integration`. Khi máy chủ đang chạy, có thể dùng `python3 tests/browser_workflow.py` với Playwright và Chromium để kiểm tra luồng trình duyệt. Kịch bản này tạo dữ liệu thử nghiệm.
 
+Để kiểm tra giao diện demo, chạy từ thư mục gốc trên Linux với Python 3.12 và npm. Các bài kiểm thử dùng Chromium, nạp Leaflet từ gói cục bộ và mô phỏng phản hồi dịch vụ bản đồ. Có thể đặt biến `LEAFLET_TARBALL` nếu lưu gói ở vị trí khác.
+
+```bash
+python3 -m pip install playwright
+python3 -m playwright install chromium
+npm pack leaflet@1.9.4 --pack-destination /tmp
+python3 -m unittest discover -s tests -v
+```
+
 ### Cấu trúc dự án
 
 | Thư mục | Nội dung |
