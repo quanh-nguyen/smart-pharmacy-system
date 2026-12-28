@@ -1,0 +1,29 @@
+#welcomeTitle{color:#163943}
+.online-owner .demo-badge span,.online-owner .note-dot{background:#138573}
+.online-owner [hidden]{display:none!important}
+.online-owner .nav-item:disabled{opacity:.55;cursor:not-allowed}
+#ownerStatus:empty{display:none}
+#ownerStatus{color:#835220;margin:12px 0}
+#storeOrders{margin-top:28px;border-top:1px solid #dce6ea;padding-top:18px}
+#inventoryForm,#storeOrders article{display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin:14px 0}
+#inventoryForm label{display:grid;gap:6px;min-width:0}
+#storeOrders :is(input,select,button){max-width:100%;border:1px solid #cadade;padding:10px;border-radius:8px;background:white}
+#storeOrders button{color:white;background:#087682;cursor:pointer}
+#inbox{overflow:hidden}
+#inbox .pm-layout{min-height:480px}
+#inbox .pm-thread:has([data-compose][hidden]){display:grid;place-content:center;background:#f9fcfc}
+#inbox .pm-thread:has([data-compose][hidden]) .pm-messages:empty{display:none}
+#pharmacyLocationMap{isolation:isolate}
+.online-owner .form-actions{flex-wrap:wrap;gap:10px}
+@media(max-width:760px){#inbox .pm-layout{min-height:300px}#inbox{padding:8px}.online-owner .main-area{min-width:0}.online-owner .form-grid{grid-template-columns:minmax(0,1fr)}}
+#view-messages>#inbox{display:block}
+#inbox .pm-layout{border:none;border-radius:0}
+#inbox .pm-toolbar{padding:6px 16px;background:#f1f8f8;justify-content:flex-end;margin:0;border-bottom:1px solid #dce6ea}
+#inbox .pm-toolbar button{color:#066571;background:transparent;padding:5px}
+#inbox [data-status]{margin:0 16px}
+#inbox .pm-conversations{background:white;border-right:1px solid #dce6ea;padding:18px}
+#inbox .pm-contact[aria-pressed=true]{background:#e4f4f3}
+#inbox [data-compose] button{background:#087682}
+#inbox .pm-thread:has([data-compose][hidden]) [data-peer]{text-align:center}
+#inbox .pm-thread:has([data-compose][hidden]) [data-peer]::before{content:'✉';display:block;margin:0 auto 14px;width:46px;line-height:46px;background:#e6f4f3;color:#087682;border-radius:12px;font-size:21px}
+#inbox .pm-thread:has([data-compose][hidden]) [data-peer]::after{content:'Tin nhắn của khách hàng sẽ hiển thị tại đây.';display:block;font-size:13px;font-weight:400;color:#577080;margin-top:12px}

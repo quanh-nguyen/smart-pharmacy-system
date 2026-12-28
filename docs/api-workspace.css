@@ -56,3 +56,25 @@
 
 .auth-demo-hint{margin:10px 0 0;padding:10px 12px;border:1px dashed #b8cbed;border-radius:10px;background:#f5f9ff;color:#536780;font-size:12px;line-height:1.5}
 .auth-demo-hint b{color:#245fc5}
+
+#customerOrdersDialog .hidden { display: none; }
+#customerOrdersDialog .api-shopping-panel { margin-block: 1.5rem; }
+#customerOrdersDialog .api-shopping-panel :is(button, input),
+#customerOrdersDialog #customerOrderHistory button {
+  padding: .55rem .8rem;
+  border: 1px solid #cad8da;
+  border-radius: .6rem;
+  color: inherit;
+  background: white;
+  max-width: 100%;
+}
+#customerOrdersDialog .api-shopping-panel button { cursor: pointer; }
+
+.invoice-alert:not([hidden]) {
+  position: fixed; right: 16px; bottom: max(24px, env(safe-area-inset-bottom));
+  z-index: 1500; box-shadow: 0 5px 20px #10364a33;
+}
+.invoice-alert[hidden] { display: none; }
+@media (max-width: 760px) {
+  .invoice-alert:not([hidden]) { bottom: calc(82px + env(safe-area-inset-bottom)); }
+}

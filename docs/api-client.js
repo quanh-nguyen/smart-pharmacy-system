@@ -15,10 +15,10 @@ export function saveSession(data) {
   sessionStorage.setItem(sessionKey, JSON.stringify(session));
   return session;
 }
-async function send(path, { method = 'GET', body, token, headers = {} } = {}) {
+async function send(path, { method = 'GET', body, token, signal, headers = {} } = {}) {
   const response = await fetch(`${base}${path}`, {
-    method, cache: 'no-store', signal: AbortSignal.timeout(20000),
-    headers: { ...(body && !(body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
+    method, cache: 'no-store', signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(20000)]) : AbortSignal.timeout(20000),
+    headers: { ...(base.endsWith('.ngrok-free.dev') ? { 'ngrok-skip-browser-warning': '1' } : {}), ...(body && !(body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers },
     ...(body !== undefined ? { body: body instanceof FormData ? body : JSON.stringify(body) } : {}),
   });
@@ -51,7 +51,7 @@ export async function apiRequest(path, options = {}) {
 export async function signIn(email, password, { name, role, register = false, totp } = {}) {
   const result = await apiRequest(`/api/v1/auth/${register ? 'register' : 'login'}`, {
     method: 'POST', auth: false,
-    body: { email, password, ...(register ? { role } : {}), ...(totp ? { totp } : {}) },
+    body: { email, password, role, ...(register && name ? { name } : {}), ...(totp ? { totp } : {}) },
   });
   if (result.data.accessToken) saveSession(result.data);
   return result.data;
@@ -63,10 +63,10 @@ export async function signOut() {
     });
   } finally { clearSession(); }
 }
-export async function allPages(path) {
+export async function allPages(path, options) {
   const rows = [];
   for (let page = 1; ; page++) {
-    const result = await apiRequest(`${path}${path.includes('?') ? '&' : '?'}limit=50&page=${page}`);
+    const result = await apiRequest(`${path}${path.includes('?') ? '&' : '?'}limit=50&page=${page}`, options);
     rows.push(...result.data);
     if (rows.length >= result.pagination.total || !result.data.length) return rows;
   }

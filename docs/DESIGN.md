@@ -1,6 +1,6 @@
 ---
 version: alpha
-name: Smart Pharmacy
+name: PharmaLink
 description: A Vietnamese pharmacy discovery and direct-contact platform, anchored by a practical location search.
 colors:
   primary: "#0D7480"
@@ -33,7 +33,7 @@ components:
   message-composer: { }
 ---
 
-# Smart Pharmacy Design System
+# PharmaLink Design System
 
 ## Overview
 

@@ -1,7 +1,7 @@
 'use strict';
 const { Query, collection, insert, update, findOneAndUpdate } = require('./query');
 const { Roles } = require('../constants/roles');
-const USER_FIELDS = new Set(['email','password','role','isVerified','isActive','tokenVersion',
+const USER_FIELDS = new Set(['name','email','password','role','isVerified','isActive','tokenVersion',
   'verifiedAt','verifiedBy','passwordChangedAt','emailVerified','emailVerificationHash',
   'emailVerificationExpiresAt','mfaSecretEncrypted','mfaPendingSecretEncrypted','mfaEnabled',
   'mfaLastUsedStep','adminSafetyEpoch','lastSecurityOperationId','createdAt','updatedAt']);
@@ -11,7 +11,7 @@ const checkFields = (obj, fields) => {
   const unrecognized = Object.keys(obj).find((k) => !fields.has(k));
   if (unrecognized) throw new Error(`Strict model does not allow: ${unrecognized}`);
 };
-const publicUser = (user) => ({ id: String(user._id), email: user.email, role: user.role,
+const publicUser = (user) => ({ id: String(user._id), name: user.name, email: user.email, role: user.role,
   isVerified: user.isVerified, createdAt: user.createdAt });
 const hydrate = (name, row) => {
   if (!row) return row;

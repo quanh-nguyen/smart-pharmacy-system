@@ -6,6 +6,7 @@
   "engines": {"node": ">=22.16.0 <23", "npm": ">=10.9.2 <11"},
   "scripts": {
     "start": "node src/server.js",
+    "tunnel": "node scripts/tunnel.js",
     "dev": "node --watch src/server.js",
     "init:local": "node scripts/init-local-env.js",
     "migrate": "node scripts/migrate.js",
@@ -14,6 +15,6 @@
     "test:integration": "node --test --test-concurrency=1 tests/integration/*.test.cjs",
     "mail:worker": "node -r ./src/bootstrap.js auth/src/workers/emailOutbox.js"
   },
-  "dependencies": {"dotenv": "^16.4.7", "express": "^5.1.0"},
+  "dependencies": {"dotenv": "^16.4.7", "express": "^5.1.0", "leaflet": "1.9.4"},
   "devDependencies": {"supertest": "^7.0.0"}
 }

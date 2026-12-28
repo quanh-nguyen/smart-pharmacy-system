@@ -1,6 +1,7 @@
+import { apiEnabled } from '../api-client.js';
 import { escapeHtml as esc } from '../api-ui.js';
 import { invoiceMarkup } from '../invoice-markup.js';
-import { advanceDemoOrder, invoiceData, listDemoOrders, sendDemoOrder, watchDemoOrders } from '../messaging-demo/workflow.js';
+import { advanceDemoOrder, invoiceData, listDemoOrders, sendDemoOrder, watchDemoOrders } from '../order-service.js';
 
 const storageKey = 'smartPharmacyManualDemoOrders_v1';
 const money = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' });
@@ -20,6 +21,16 @@ export function installDemoOrderDialog({ getOwnerEmail, getPharmacy, onConfirmed
   const addressField = document.querySelector('#demoOrderAddressField');
   const fulfillmentLabel = method => method === 'delivery' ? 'Giao tận nơi' : 'Nhận tại nhà thuốc';
   let draft = null;
+  if (apiEnabled) addressField.insertAdjacentHTML('beforebegin',
+    '<div class="field full" hidden><label for="pickupAddress">Địa chỉ khách đến nhận hàng</label><input name="pickupAddress" id="pickupAddress" maxlength="255" placeholder="Nhập địa chỉ khi chưa có hồ sơ nhà thuốc"></div>');
+  function syncPickup() {
+    if (!apiEnabled) return;
+    const input = form.elements.pickupAddress;
+    const needed = form.elements.fulfillment.value === 'pickup' && !getPharmacy()?.address;
+    input.parentElement.hidden = !needed;
+    input.required = needed;
+  }
+  form.elements.fulfillment.addEventListener('change', syncPickup);
   const publish = document.querySelector('#confirmDemoOrderButton');
 
   function showStage(stage) {
@@ -27,12 +38,12 @@ export function installDemoOrderDialog({ getOwnerEmail, getPharmacy, onConfirmed
     review.hidden = stage !== 'review';
     invoice.hidden = stage !== 'invoice';
     document.querySelector('#createDemoOrderTitle').textContent = {
-      edit: 'Tạo đơn hàng', review: 'Kiểm tra lại đơn hàng', invoice: 'Hóa đơn demo',
+      edit: 'Tạo đơn hàng', review: 'Kiểm tra lại đơn hàng', invoice: apiEnabled ? 'Hóa đơn' : 'Hóa đơn demo',
     }[stage];
     document.querySelector('#createDemoOrderHint').textContent = {
-      edit: 'Chỉ dùng dữ liệu mẫu. Bấm Kiểm tra đơn hàng để gửi bản kiểm tra cho khách.',
-      review: 'Khách hàng phải xác nhận trước khi nhà thuốc phát hành hóa đơn demo.',
-      invoice: 'Đơn đã lưu trong lịch sử trên trình duyệt này.',
+      edit: (apiEnabled ? '' : 'Chỉ dùng dữ liệu mẫu. ') + 'Bấm Kiểm tra đơn hàng để gửi bản kiểm tra cho khách.',
+      review: apiEnabled ? 'Khách hàng phải xác nhận trước khi nhà thuốc phát hành hóa đơn.' : 'Khách hàng phải xác nhận trước khi nhà thuốc phát hành hóa đơn demo.',
+      invoice: apiEnabled ? 'Đơn đã lưu trong lịch sử bán hàng.' : 'Đơn đã lưu trong lịch sử trên trình duyệt này.',
     }[stage];
   }
 
@@ -73,6 +84,7 @@ export function installDemoOrderDialog({ getOwnerEmail, getPharmacy, onConfirmed
   }
 
   function readOrders() {
+    if (apiEnabled) return [];
     const orders = JSON.parse(localStorage.getItem(storageKey) || '[]');
     if (!Array.isArray(orders)) throw new Error('Invalid order storage');
     return orders;
@@ -131,7 +143,10 @@ export function installDemoOrderDialog({ getOwnerEmail, getPharmacy, onConfirmed
   document.querySelector('#createDemoOrderButton').onclick = () => {
     const email = getOwnerEmail();
     if (!email || dialog.open) return;
+    send.disabled = false;
+    send.textContent = 'Kiểm tra đơn hàng';
     const firstItem = resetForm();
+    syncPickup();
     result.textContent = '';
     showStage('edit');
     dialog.showModal();
@@ -152,7 +167,7 @@ export function installDemoOrderDialog({ getOwnerEmail, getPharmacy, onConfirmed
 
   document.querySelector('#closeDemoOrderButton').onclick = () => dialog.close();
   document.querySelector('#closeSavedInvoiceButton').onclick = () => dialog.close();
-  document.querySelector('#logoutButton').addEventListener('click', () => {
+  document.querySelector('#logoutButton, #logout').addEventListener('click', () => {
     draft = null;
     history.replaceChildren();
     history.onclick = null;
@@ -161,10 +176,10 @@ export function installDemoOrderDialog({ getOwnerEmail, getPharmacy, onConfirmed
   });
   dialog.addEventListener('close', () => { draft = null; });
   document.querySelector('#editDemoOrderButton').onclick = () => dialog.close();
-  publish.onclick = () => {
+  publish.onclick = async () => {
     if (!draft) return;
     try {
-      advanceDemoOrder(draft.id, 'pharmacy', getOwnerEmail());
+      await advanceDemoOrder(draft.id, 'pharmacy', getOwnerEmail());
       dialog.close();
       onConfirmed();
     } catch (error) {
@@ -176,7 +191,8 @@ export function installDemoOrderDialog({ getOwnerEmail, getPharmacy, onConfirmed
     showStage('review');
     document.querySelector('#editDemoOrderButton').textContent = 'Đóng';
     publish.disabled = order.state !== 'customer_confirmed';
-    reviewStatus.textContent = publish.disabled ? 'Đã gửi bản kiểm tra. Đang chờ khách xác nhận.' : 'Khách đã xác nhận. Bạn có thể phát hành hóa đơn demo.';
+    reviewStatus.textContent = publish.disabled ? 'Đã gửi bản kiểm tra. Đang chờ khách xác nhận.' :
+      (apiEnabled ? 'Khách đã xác nhận. Bạn có thể phát hành hóa đơn.' : 'Khách đã xác nhận. Bạn có thể phát hành hóa đơn demo.');
     document.querySelector('#reviewDemoOrderContent').innerHTML = `
       <div class="order-review-info"><div><strong>Nhà thuốc</strong><p>${esc(order.pharmacy.name)}</p><p>${esc(order.pharmacy.address)}</p></div>
         <div><strong>Khách hàng</strong><p>${esc(order.customer || 'Khách lẻ')}</p><p>${esc(order.customerEmail)}</p></div>
@@ -204,10 +220,18 @@ export function installDemoOrderDialog({ getOwnerEmail, getPharmacy, onConfirmed
   });
   form.addEventListener('input', updateTotal);
   form.elements.fulfillment.addEventListener('change', updateAddressField);
-  form.onsubmit = event => {
+  const send = form.querySelector('button[type=submit]');
+  dialog.addEventListener('cancel', event => {
+    if (document.querySelector('#closeDemoOrderButton').disabled) event.preventDefault();
+  });
+  form.addEventListener('invalid', event => {
+    result.textContent = 'Kiểm tra lại ' + (event.target.labels?.[0]?.textContent.trim() || 'thông tin đơn hàng') + '.';
+  }, true);
+  form.onsubmit = async event => {
     event.preventDefault();
+    if (send.disabled) return;
     const ownerEmail = getOwnerEmail();
-    if (!ownerEmail) { dialog.close(); return; }
+    if (!ownerEmail) { result.textContent = 'Phiên đã hết hạn. Hãy đăng nhập lại.'; return; }
     const items = readItems();
     if (items.some(item => !item.product)) {
       result.textContent = 'Hãy nhập tên cho từng sản phẩm.';
@@ -225,12 +249,13 @@ export function installDemoOrderDialog({ getOwnerEmail, getPharmacy, onConfirmed
       form.elements.deliveryAddress.focus();
       return;
     }
-    const profile = getPharmacy();
+    const profile = getPharmacy() || {};
     const subtotal = items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
     const order = {
-      id: `DH-DEMO-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+      id: apiEnabled ? null : `DH-DEMO-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
       ownerEmail,
       customerEmail: form.elements.customerEmail.value,
+      ...(apiEnabled ? { pickupAddress: form.elements.pickupAddress.value.trim() } : {}),
       customer: form.elements.customer.value.trim(),
       pharmacy: { name: profile.name || 'Nhà thuốc', address: profile.address || '' },
       fulfillment, address: fulfillment === 'delivery' ? deliveryAddress : profile.address || '',
@@ -242,12 +267,29 @@ export function installDemoOrderDialog({ getOwnerEmail, getPharmacy, onConfirmed
         buyerAddress: form.elements.buyerAddress.value.trim(),
       },
     };
+    send.disabled = true;
+    send.textContent = 'Đang gửi…';
+    result.textContent = 'Đang gửi bản kiểm tra cho khách hàng…';
+    document.querySelector('#closeDemoOrderButton').disabled = true;
+    let saved = false;
     try {
-      draft = sendDemoOrder(order);
+      draft = await sendDemoOrder(order);
+      saved = true;
       showReview(draft);
-      document.querySelector('#editDemoOrderButton').focus();
+      dialog.scrollTop = 0;
+      document.querySelector('#editDemoOrderButton').focus({preventScroll:true});
     } catch (error) {
-      result.textContent = error.message || 'Không gửi được đơn demo.';
+      saved ||= !!error.saved;
+      showStage('edit');
+      result.textContent = saved && !error.saved ? 'Đã lưu đơn. Vui lòng xem lịch sử bán hàng.' :
+        error.status === 403 && error.message.includes('đã duyệt') ? 'Máy chủ đang chạy bản cũ. Hãy cập nhật PharmaLink rồi thử lại.' :
+        error.name === 'TimeoutError' ? 'Chưa nhận được xác nhận. Kiểm tra lịch sử trước khi gửi lại.' :
+        error.message || 'Không gửi được đơn hàng.';
+      result.scrollIntoView({block:'nearest'});
+    } finally {
+      send.disabled = saved;
+      send.textContent = saved ? 'Đã gửi' : 'Kiểm tra đơn hàng';
+      document.querySelector('#closeDemoOrderButton').disabled = false;
     }
   };
   return showHistory;

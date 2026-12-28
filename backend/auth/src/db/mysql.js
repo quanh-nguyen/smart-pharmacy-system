@@ -27,7 +27,7 @@ const useMaintenancePrincipal = () => {
 };
 const getPool = () => {
   if (!pool) {
-    pool = mysql.createPool({ host: env.mysqlHost, port: env.mysqlPort,
+    pool = mysql.createPool({ ...require('../../../src/mysql-tls')(), host: env.mysqlHost, port: env.mysqlPort,
       user: maintenanceMode ? env.mysqlMaintenanceUser : env.mysqlUser,
       password: maintenanceMode ? env.mysqlMaintenancePassword : env.mysqlPassword,
       database: env.mysqlDatabase,

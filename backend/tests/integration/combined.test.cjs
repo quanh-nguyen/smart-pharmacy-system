@@ -114,6 +114,53 @@ test('shared MySQL workflow and permissions across all three backend packages', 
       await auth('post', `/api/orders/${orderId}/cancel`, customer.accessToken, {}).expect(409);
       const [[row]] = await pool.query('SELECT quantity FROM inventory WHERE pharmacy_id = ? AND medicine_id = ?', [storeId, medicineId]); assert.equal(row.quantity, 10);
     });
+    await t.test('profile, scoped chat and admin feedback persist in MySQL', async () => {
+      const profile = { name: 'Customer', history: 'Test history', allergies: 'Test allergy' };
+      await auth('put', '/api/care/profile', customer.accessToken, profile).expect(200);
+      await auth('get', '/api/care/profile', owner.accessToken).expect(403);
+      const [[saved]] = await pool.execute('SELECT profile FROM customer_profiles WHERE customer_id=?', [customer.user.id]);
+      assert.equal(saved.profile.allergies, profile.allergies);
+      const thread = (await auth('post', '/api/messaging/threads', customer.accessToken, { pharmacyId: storeId }).expect(200)).body.data;
+      const path = '/api/messaging/threads/' + thread.id;
+      await auth('get', path + '/health', owner.accessToken).expect(404);
+      await auth('post', path + '/messages', customer.accessToken, { body: 'hello' }).expect(201);
+      await auth('post', path + '/messages', owner.accessToken, { body: 'reply' }).expect(201);
+      await auth('get', path + '/messages', otherCustomer.accessToken).expect(404);
+      await auth('get', path + '/health', otherCustomer.accessToken).expect(403);
+      assert.equal((await auth('get', path + '/health', owner.accessToken).expect(200)).body.data.history, profile.history);
+      const [messages] = await pool.execute('SELECT body FROM thread_messages WHERE thread_id=? ORDER BY id', [thread.id]);
+      assert.deepEqual(messages.map(m => m.body), ['hello', 'reply']);
+      const { id } = (await auth('post', '/api/care/feedback', customer.accessToken, { body: suffix }).expect(201)).body;
+      await auth('get', '/api/care/feedback', owner.accessToken).expect(403);
+      await auth('patch', '/api/care/feedback/' + id, adminToken, { resolved: true }).expect(204);
+      const [[entry]] = await pool.execute('SELECT body,resolved FROM feedback WHERE id=?', [id]);
+      assert.equal(entry.body, suffix);
+      assert.equal(entry.resolved, 1);
+    });
+    await t.test('manual invoice requires both participants and cannot be issued twice', async () => {
+      const path = '/api/care/orders';
+      const body = { customerEmail: customer.user.email, fulfillment: 'pickup', invoiceDetails: {},
+        items: [{ product: 'Test product', quantity: 2, unitPrice: 10000, vatRate: 5 }], total: 1 };
+      await auth('post', path, customer.accessToken, body).expect(403);
+      const { id } = (await auth('post', path, owner.accessToken, body).expect(201)).body;
+      const confirm = token => auth('post', path + '/' + id + '/confirm', token, {});
+      await confirm(owner.accessToken).expect(409);
+      await confirm(otherCustomer.accessToken).expect(409);
+      assert.deepEqual((await auth('get', path, otherCustomer.accessToken).expect(200)).body.data, []);
+      await confirm(customer.accessToken).expect(204);
+      await confirm(customer.accessToken).expect(409);
+      const results = await Promise.all([confirm(owner.accessToken), confirm(owner.accessToken)]);
+      assert.deepEqual(results.map(r => r.status).sort(), [204,409]);
+      const [[row]] = await pool.execute('SELECT * FROM manual_orders WHERE id=?', [id]);
+      assert.equal(row.state, 'issued');
+      assert.ok(row.issued_at && row.customer_confirmed_at);
+      assert.equal(row.snapshot.total, 21000);
+      for (const token of [customer.accessToken, owner.accessToken]) {
+        const invoice = (await auth('get', path, token).expect(200)).body.data.find(o => o.id === id);
+        assert.equal(invoice.total, row.snapshot.total);
+        assert.ok(invoice.confirmedAt);
+      }
+    });
     await t.test('logout revokes JWT access to orders as well as Auth', async () => {
       await auth('post', '/api/v1/auth/logout', customer.accessToken, {}).set('Idempotency-Key', crypto.randomUUID()).expect(200);
       await auth('get', '/api/orders', customer.accessToken).expect(401);

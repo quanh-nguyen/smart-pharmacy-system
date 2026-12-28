@@ -64,7 +64,8 @@ const normalizeIdentity = (value) => {
 const hmac = (value) => crypto.createHmac('sha256', env.authRateLimitHmacSecret).update(value).digest('hex');
 const identityDigest = (value) => hmac(normalizeIdentity(value));
 const sourceDigest = (ip) => hmac(`ip:${ipKeyGenerator(String(ip || 'unknown'))}`);
-const identityPairKey = (ip, email) => `${ipKeyGenerator(ip)}:${identityDigest(email)}`;
+const pairKey = (network, email) => `${network}:${identityDigest(email)}`;
+const identityPairKey = (ip, email) => pairKey(ipKeyGenerator(ip), email);
 
 const createStore = (redisClient, prefix) => !redisClient ? undefined : new RedisStore({
   prefix,
@@ -211,11 +212,11 @@ const createAuthRateLimiters = (redisClient = null) => {
     // Per-operation counters; aliases of the same operation share the same budget.
     registerIpLimiter: build('rl:register:ip:', env.authRateLimitIpMax, (req) => ipKeyGenerator(req.ip)),
     registerIdentityLimiter: build('rl:register:identity:', env.authRateLimitIdentityMax,
-      (req) => identityPairKey(req.ip, req.body?.email)),
+      (req) => pairKey(ipKeyGenerator(req.ip), req.body?.email)),
     loginIpLimiter: build('rl:login:ip:', env.authRateLimitIpMax,
       (req) => ipKeyGenerator(req.ip), true),
     loginIdentityLimiter: build('rl:login:identity:', env.authRateLimitIdentityMax,
-      (req) => identityPairKey(req.ip, req.body?.email), true),
+      (req) => pairKey(ipKeyGenerator(req.ip), req.body?.email), true),
     apiLimiter: build('rl:api:ip:', 500, (req) => ipKeyGenerator(req.ip)),
     // Shared across /api/auth and /api/v1/auth aliases; both run before bcrypt.
     changePwdByUser: build('rl:password:user:', 5,

@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS users (
   is_verified VARCHAR(5) GENERATED ALWAYS AS (JSON_UNQUOTE(JSON_EXTRACT(payload,'$.isVerified'))) STORED,
   created_at VARCHAR(24) GENERATED ALWAYS AS (JSON_UNQUOTE(JSON_EXTRACT(payload,'$.createdAt'))) STORED,
   email_verification_hash CHAR(64) GENERATED ALWAYS AS (JSON_UNQUOTE(JSON_EXTRACT(payload,'$.emailVerificationHash'))) STORED,
-  UNIQUE KEY uniq_users_email (email),
+  UNIQUE KEY uniq_users_email (email, role),
   KEY idx_users_role_created_id (role,created_at DESC,id DESC),
   KEY idx_users_role_verification_created_id (role,is_verified,created_at DESC,id DESC),
   KEY idx_users_email_verification_hash (email_verification_hash),

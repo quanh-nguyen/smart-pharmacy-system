@@ -1,12 +1,40 @@
+import { catalogLocation } from './pharmacy-catalog.js';
+import { readImage, loadImage } from './message-image.js';
+import { apiEnabled, apiRequest, allPages } from './api-client.js';
+import { installProfile, customer } from './customer-profile.js';
+import { installEnterToSend } from "./chat-keyboard.js";
+import { installDemoFeedback } from "./messaging-demo/feedback.js";
+import { customerProfile, saveCustomerProfile } from "./messaging-demo/workflow.js?v=health-all-1";
+import { installCustomerOrders } from "./customer-orders.js?v=invoice7";
+import { findNearbyPharmacies, prefetchNearbyPharmacies } from "./nearby-search.js";
+
 (() => {
   'use strict';
   const $ = (s, root = document) => root.querySelector(s);
   const $$ = (s, root = document) => [...root.querySelectorAll(s)];
-  const state = { route: 'home', map: null, markers: new Map(), center: null, radius: 3000, lastQuery: '', circle: null, routeLine: null, routeController: null, routeRequest: 0, pharmacies: [], current: null, conversations: [], conversation: null, attachment: null };
+  const state = { route: 'home', map: null, markers: new Map(), center: null, radius: 3000, circle: null, routeLine: null, routeController: null, routeRequest: 0, pharmacies: [], current: null, conversations: [], conversation: null, attachment: null };
   const STORE = { chats: 'smart-pharmacy.demo.chats.v1', profile: 'smart-pharmacy.demo.profile.v1' };
   const esc = (v = '') => String(v);
   const setStatus = (sel, value, tone = '') => $$(sel).forEach(n => { n.textContent = value; n.dataset.tone = tone; });
   const jsonRead = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
+  if (apiEnabled) {
+    $('#customerFeedbackDialog .feedback-hint').textContent = 'Phản ánh được gửi đến quản trị viên cùng email tài khoản của bạn.';
+  }
+  const getEmail = () => apiEnabled ? customer()?.email : jsonRead(STORE.profile, null)?.email;
+  installDemoFeedback($('#customerFeedbackButton'), $('#customerFeedbackDialog'), 'customer', getEmail);
+  if (apiEnabled) {
+    $('#customerFeedbackButton').addEventListener('click', event => {
+      if (customer()) return;
+      event.stopImmediatePropagation();
+      location.hash = 'profile';
+      $('[data-signin]').click();
+    }, true);
+  }
+  $('#profileFeedbackButton').onclick = () => $('#customerFeedbackButton').click();
+  $('#customerFeedbackButton').addEventListener('click', () => {
+    $('.primary-nav').classList.remove('is-open'); $('.menu-toggle').setAttribute('aria-expanded', 'false');
+  });
+  const refreshCustomerOrders = installCustomerOrders(getEmail);
   const saveChats = () => { try { localStorage.setItem(STORE.chats, JSON.stringify(state.conversations)); return true; } catch { setStatus('[data-chat-status]', 'Không lưu được vào localStorage. Thử xóa bớt hội thoại hoặc ảnh.', 'error'); return false; } };
   const routeLink = (route) => { location.hash = route; };
 
@@ -15,11 +43,11 @@
     state.route = known.includes(route) ? route : 'home';
     $$('[data-view]').forEach(v => { v.hidden = v.dataset.view !== state.route; });
     $$('[data-route]').forEach(a => a.dataset.route === state.route ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-    document.title = ({home:'Smart Pharmacy — Tìm nhà thuốc phù hợp',search:'Tìm nhà thuốc — Smart Pharmacy',detail:'Thông tin nhà thuốc — Smart Pharmacy',messages:'Tin nhắn — Smart Pharmacy',profile:'Hồ sơ — Smart Pharmacy'})[state.route];
+    document.title = ({home:'PharmaLink — Tìm nhà thuốc phù hợp',search:'Tìm nhà thuốc — PharmaLink',detail:'Thông tin nhà thuốc — PharmaLink',messages:'Tin nhắn — PharmaLink',profile:'Hồ sơ — PharmaLink'})[state.route];
     $('.primary-nav').classList.remove('is-open'); $('.menu-toggle').setAttribute('aria-expanded', 'false');
     if (state.route === 'search') { initMap(); requestAnimationFrame(() => state.map?.invalidateSize()); }
-    if (state.route === 'messages') renderConversations();
-    if (state.route === 'profile') renderProfile();
+    if (state.route === 'messages') { renderConversations(); if (apiEnabled) refreshChat().catch(chatError); }
+    if (state.route === 'profile') apiEnabled ? renderAccount() : renderProfile();
     window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   }
   function parseRoute() {
@@ -38,12 +66,46 @@
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('.primary-nav').classList.contains('is-open')) { $('.primary-nav').classList.remove('is-open'); $('.menu-toggle').setAttribute('aria-expanded','false'); $('.menu-toggle').focus(); } });
   $('[data-year]').textContent = new Date().getFullYear();
 
+  // Keep the results list usable even if the map library or tiles are unavailable.
+  const leafletBase = apiEnabled && !window.SMART_PHARMACY_CONFIG.apiBaseUrl
+    ? '/vendor/leaflet' : 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist';
+  const css = document.createElement('link');
+  css.rel = 'stylesheet';
+  css.href = leafletBase + '/leaflet.css';
+  css.integrity = 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=';
+  css.crossOrigin = 'anonymous';
+  const script = document.createElement('script');
+  script.src = leafletBase + '/leaflet.js';
+  script.integrity = 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=';
+  script.crossOrigin = 'anonymous';
+  let mapLibraryFailed = false;
+  script.onerror = () => {
+    mapLibraryFailed = true;
+    if (state.route === 'search' && !state.map) initMap();
+  };
+  script.onload = () => {
+    if (state.route !== 'search') return;
+    initMap();
+    if (state.center) { setCenter(state.center); drawResults(state.pharmacies, state.center); }
+  };
+  document.head.append(css, script);
   function initMap() {
     const root = $('#search-map'); if (!root || state.map) return state.map;
-    if (!window.L) { $('[data-map-help]').textContent = 'Không tải được Leaflet. Kiểm tra kết nối CDN rồi tải lại trang.'; setStatus('[data-map-status]', 'Thư viện bản đồ chưa tải được.'); return null; }
+    if (!window.L) {
+      $('[data-map-help]').textContent = mapLibraryFailed
+        ? 'Không tải được Leaflet. Kiểm tra kết nối CDN rồi tải lại trang.'
+        : 'Đang tải bản đồ. Bạn vẫn có thể tìm nhà thuốc.';
+      setStatus('[data-map-status]', 'Thư viện bản đồ chưa tải được.');
+      return null;
+    }
     state.map = L.map(root, { scrollWheelZoom: false }).setView([16.2, 106.2], 5);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors' }).addTo(state.map);
-    state.map.on('click', e => runSearch('', { latitude: e.latlng.lat, longitude: e.latlng.lng }));
+    $('[data-map-help]').textContent = 'Chạm hoặc nhấn vào bản đồ để chọn điểm tìm kiếm.';
+    const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { referrerPolicy: 'strict-origin-when-cross-origin', maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors' }).addTo(state.map);
+    tiles.on('tileerror', () => {
+      state.tileError = true;
+      $('[data-map-help]').textContent = 'Không tải được một số ô bản đồ. Bạn vẫn có thể dùng danh sách kết quả.';
+    });
+    state.map.on('click', e => { setCenter({ latitude: e.latlng.lat, longitude: e.latlng.lng }, true); runSearch('', state.center); });
     return state.map;
   }
   function setCenter(point, zoom = false) {
@@ -66,241 +128,165 @@
   function distanceLabel(m) { return m < 1000 ? `${Math.round(m)} m` : `${(m/1000).toFixed(1)} km`; }
   function pharmacyFromOsm(el) {
     const tags = el.tags || {}, point = el.lat != null ? { latitude: Number(el.lat), longitude: Number(el.lon) } : el.center ? { latitude: Number(el.center.lat), longitude: Number(el.center.lon) } : null;
-    if (!point || !Number.isFinite(point.latitude) || point.latitude < -90 || point.latitude > 90 || !Number.isFinite(point.longitude) || point.longitude < -180 || point.longitude > 180) return null;
+    if (!point || !Number.isFinite(point.latitude) || !Number.isFinite(point.longitude)) return null;
     const address = [tags['addr:housenumber'], tags['addr:street'], tags['addr:suburb'], tags['addr:city'] || tags['addr:province']].filter(Boolean).join(', ');
     const id = `${el.type}/${el.id}`;
-    return { id, name: tags.name || tags['name:vi'] || tags.brand || 'Nhà thuốc (chưa cập nhật tên)', address: address || 'Chưa có địa chỉ chi tiết', phone: tags.phone || tags['contact:phone'] || '', hours: tags.opening_hours || '', point, source: 'OpenStreetMap' };
+    return { id, name: tags.name || tags['name:vi'] || tags.brand || 'Nhà thuốc (chưa có tên trên OpenStreetMap)', address: address || 'OpenStreetMap chưa có địa chỉ chi tiết', phone: tags.phone || tags['contact:phone'] || '', hours: tags.opening_hours || '', point, source: 'OpenStreetMap' };
   }
+  prefetchNearbyPharmacies();
   const geocodeCache = new Map(); let lastGeocodeAt = 0;
   async function geocode(query, signal) {
     const key = query.trim().toLocaleLowerCase('vi'); if (geocodeCache.has(key)) return geocodeCache.get(key);
+    const cities = {
+      'hà nội': [21.0285,105.8542], 'hồ chí minh': [10.7769,106.7009],
+      'đà nẵng': [16.0544,108.2022], 'cần thơ': [10.0452,105.7469],
+      'hải phòng': [20.8449,106.6881], 'huế': [16.4637,107.5909]
+    };
+    const cityKey = key.replace(/^thành phố |^tp[. ]+/, '');
+    const city = cities[cityKey] || cities[({ 'ha noi': 'hà nội', 'hcm': 'hồ chí minh',
+      'ho chi minh': 'hồ chí minh', 'da nang': 'đà nẵng', 'can tho': 'cần thơ',
+      'hai phong': 'hải phòng', 'hue': 'huế' })[cityKey]];
+    if (Array.isArray(city)) return { latitude: city[0], longitude: city[1], label: query };
+    const coords = key.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+    if (coords && Math.abs(+coords[1]) <= 90 && Math.abs(+coords[2]) <= 180) {
+      return { latitude: +coords[1], longitude: +coords[2], label: query };
+    }
+    const lookupSignal = AbortSignal.any([signal, AbortSignal.timeout(1000)]);
+    const [local, registered] = await Promise.all([
+      Promise.race([catalogLocation(key).catch(() => null), new Promise(resolve =>
+        lookupSignal.addEventListener('abort', () => resolve(null), { once: true }))]),
+      apiEnabled ? apiRequest('/api/pharmacies?limit=2&q=' + encodeURIComponent(query),
+        { auth: false, signal: lookupSignal }).catch(() => null) : null
+    ]);
+    const store = registered?.data?.[0];
+    if (registered?.data?.length === 1 && [store.name, store.address].some(value => value.toLocaleLowerCase('vi') === key)) {
+      return { latitude: +store.lat, longitude: +store.lng, label: store.name };
+    }
+    signal.throwIfAborted();
+    if (local) return local;
     const wait = Math.max(0, 1100 - (Date.now() - lastGeocodeAt));
-    if (wait) await new Promise((resolve, reject) => { const timer=setTimeout(resolve,wait); signal.addEventListener('abort',()=>{clearTimeout(timer);reject(new DOMException('Aborted','AbortError'));},{once:true}); });
-    const url = new URL('https://nominatim.openstreetmap.org/search'); url.search = new URLSearchParams({ q: query, format: 'jsonv2', limit: '1', addressdetails: '1' });
+    if (wait) await new Promise(resolve => setTimeout(resolve, wait));
+    signal.throwIfAborted();
+    const url = new URL('https://nominatim.openstreetmap.org/search');
+    url.search = new URLSearchParams({ q: query, format: 'jsonv2', limit: '1', countrycodes: 'vn' });
     lastGeocodeAt = Date.now();
-    const res = await fetch(url, { signal, headers: { Accept: 'application/json' } }); if (!res.ok) throw new Error(`Nominatim trả HTTP ${res.status}`);
-    const data = await res.json(); if (!data.length) { const error=new Error('Không tìm thấy địa chỉ. Hãy thử tên đường, phường hoặc thành phố cụ thể hơn.'); error.code='GEOCODE_NOT_FOUND'; throw error; }
-    const point={ latitude: Number(data[0].lat), longitude: Number(data[0].lon), label: data[0].display_name }; geocodeCache.set(key,point); return point;
-  }
-  const OVERPASS_ENDPOINTS = [
-    'https://overpass-api.de/api/interpreter',
-    'https://overpass.private.coffee/api/interpreter'
-  ];
-  const searchCache = new Map();
-  const SEARCH_CACHE_TTL = 3 * 60 * 1000;
-  const OVERPASS_TIMEOUT_MS = 30000;
-  const OVERPASS_ATTEMPTS_PER_ENDPOINT = 2;
-  let localCatalogPromise;
-  async function localFallback(point,radius){
-    if(!localCatalogPromise)localCatalogPromise=fetch(new URL('data/pharmacies/vietnam.json',document.baseURI),{cache:'force-cache'}).then(async response=>{if(!response.ok)throw new Error(`Danh mục dự phòng trả HTTP ${response.status}`);const data=await response.json();if(!data||!Array.isArray(data.elements))throw new Error('Danh mục dự phòng không có mảng elements hợp lệ');return data.elements;}).catch(error=>{localCatalogPromise=null;throw error});
-    const elements=await localCatalogPromise,unique=new Map();
-    for(const element of elements){const tags=element?.tags||{},country=String(tags['addr:country']||'').trim().toUpperCase();if(!(tags.amenity==='pharmacy'||tags.healthcare==='pharmacy'||['pharmacy','drugstore'].includes(tags.shop))||(country&&!['VN','VNM'].includes(country)))continue;const item=pharmacyFromOsm(element);if(!item)continue;const distance=haversine(point,item.point);if(distance>radius)continue;if(!unique.has(item.id))unique.set(item.id,{...item,distance,source:'Dữ liệu dự phòng cục bộ OpenStreetMap'});}
-    return [...unique.values()].sort((a,b)=>a.distance-b.distance);
-  }
-  const fallbackEligible=error=>['RATE_LIMIT','TIMEOUT','HTTP_ERROR','NETWORK_ERROR','INVALID_DATA','INVALID_JSON','HTML_RESPONSE','OVERPASS_ERROR'].includes(error?.code);
-  const searchCacheKey = (point, radius) => `${point.latitude.toFixed(5)},${point.longitude.toFixed(5)}:${radius}`;
-  const waitForRetry = (ms, signal) => new Promise((resolve, reject) => {
-    const timer = setTimeout(resolve, ms);
-    signal.addEventListener('abort', () => { clearTimeout(timer); reject(new DOMException('Aborted', 'AbortError')); }, { once: true });
-  });
-  function retryAfterMs(value) {
-    if (!value) return null;
-    const seconds = Number(value);
-    if (Number.isFinite(seconds)) return Math.max(0, seconds * 1000);
-    const date = Date.parse(value);
-    return Number.isFinite(date) ? Math.max(0, date - Date.now()) : null;
-  }
-  function classifyOverpassError(status, message, body = '') {
-    const text = `${message} ${body}`.toLowerCase();
-    const error = new Error(message || 'Overpass API trả lỗi.');
-    error.status = status;
-    if (status === 429 || /rate.?limit|too many requests/.test(text)) error.code = 'RATE_LIMIT';
-    else if (status === 504 || /timed? ?out|timeout|query timed out|runtime error.*timeout/.test(text)) error.code = 'TIMEOUT';
-    else if (status) error.code = 'HTTP_ERROR';
-    else error.code = 'NETWORK_ERROR';
-    return error;
-  }
-  function normalizeOverpassElements(data, point) {
-    if (!data || typeof data !== 'object' || !Array.isArray(data.elements)) {
-      const error = new Error('Response Overpass không có mảng elements hợp lệ.'); error.code = 'INVALID_DATA'; throw error;
-    }
-    const unique = new Map(), seenPlaces = new Set();
-    let invalidElements = 0;
-    data.elements.forEach(el => {
-      if (!el || !['node', 'way', 'relation'].includes(el.type) || el.id == null || !Number.isSafeInteger(Number(el.id)) || !el.tags || typeof el.tags !== 'object') { invalidElements++; return; }
-      const pharmacy = pharmacyFromOsm(el);
-      if (!pharmacy) { invalidElements++; return; }
-      const placeKey = `${pharmacy.name.trim().toLocaleLowerCase('vi')}|${pharmacy.address.trim().toLocaleLowerCase('vi')}|${pharmacy.point.latitude.toFixed(5)},${pharmacy.point.longitude.toFixed(5)}`;
-      const hasPlaceIdentity = !pharmacy.name.includes('(chưa có tên') && !pharmacy.address.includes('chưa có địa chỉ');
-      if (!unique.has(pharmacy.id) && (!hasPlaceIdentity || !seenPlaces.has(placeKey))) {
-        if (hasPlaceIdentity) seenPlaces.add(placeKey);
-        unique.set(pharmacy.id, pharmacy);
-      }
-    });
-    if (data.elements.length && !unique.size && invalidElements) { const error = new Error('Overpass trả danh sách elements nhưng không có phần tử OSM hợp lệ.'); error.code = 'INVALID_DATA'; throw error; }
-    return [...unique.values()].map(p => ({ ...p, distance: haversine(point, p.point) })).sort((a, b) => a.distance - b.distance);
-  }
-  async function requestOverpass(endpoint, query, signal, point) {
-    const controller = new AbortController();
-    const abortFromCaller = () => controller.abort();
-    signal.addEventListener('abort', abortFromCaller, { once: true });
-    const timeout = setTimeout(() => controller.abort(), OVERPASS_TIMEOUT_MS);
-    const started = performance.now();
-    let response = null, body = '';
     try {
-      response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8', Accept: 'application/json' }, body: new URLSearchParams({ data: query }), signal: controller.signal });
-      body = await response.text();
-      const elapsedMs = Math.round(performance.now() - started);
-      const contentType = response.headers.get('Content-Type') || '';
-      let data;
-      let jsonParseError = null;
-      try { data = JSON.parse(body); } catch (error) { jsonParseError = error; }
-      console.info('[Smart Pharmacy][Overpass] ' + JSON.stringify({ endpoint, query, status: response.status, contentType, elapsedMs, retryAfter: response.headers.get('Retry-After'), responseBody: body.slice(0, 2000) }));
-      if (!response.ok) {
-        const error = classifyOverpassError(response.status, `Overpass trả HTTP ${response.status}`, body.slice(0, 500));
-        error.retryAfter = retryAfterMs(response.headers.get('Retry-After'));
-        throw error;
+      const res = await fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+        headers: { Accept: 'application/json' } });
+      if (!res.ok) throw new Error('Dịch vụ địa chỉ không phản hồi.');
+      const [result] = await res.json();
+      if (result) {
+        const point = { latitude: Number(result.lat), longitude: Number(result.lon), label: result.display_name };
+        geocodeCache.set(key, point);
+        return point;
       }
-      const isHtmlBody = /^\s*(?:<!doctype\s+html|<html|<\?xml)/i.test(body);
-      const isHtmlResponse = isHtmlBody || (/text\/html|application\/xhtml\+xml/i.test(contentType) && Boolean(jsonParseError));
-      if (isHtmlResponse) {
-        const serverText = body.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ').replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/\s+/g, ' ').trim();
-        const error = new Error(`Overpass trả HTTP ${response.status} dạng HTML thay vì JSON${serverText ? `: ${serverText.slice(0, 260)}` : ''}`);
-        error.code = 'HTML_RESPONSE'; error.status = response.status; throw error;
-      }
-      if (jsonParseError) { const error = new Error(`Overpass trả JSON không hợp lệ: ${jsonParseError.message}`); error.code = 'INVALID_JSON'; error.status = response.status; throw error; }
-      if (!data || typeof data !== 'object' || Array.isArray(data)) { const error = new Error('Overpass trả JSON nhưng payload không phải object.'); error.code = 'INVALID_DATA'; error.status = response.status; throw error; }
-      if (data.remark) {
-        const error = classifyOverpassError(0, `Overpass remark: ${String(data.remark).slice(0, 400)}`, String(data.remark));
-        if (error.code === 'NETWORK_ERROR') error.code = 'OVERPASS_ERROR';
-        throw error;
-      }
-      return normalizeOverpassElements(data, point);
-    } catch (err) {
-      if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-      console.error('[Smart Pharmacy][Overpass] request failed ' + JSON.stringify({ endpoint, query, status: response?.status ?? null, contentType: response?.headers.get('Content-Type') ?? null, retryAfter: response?.headers.get('Retry-After') ?? null, elapsedMs: Math.round(performance.now() - started), responseBody: body ? body.slice(0, 2000) : null, error: err.message }));
-      if (controller.signal.aborted) { const error = new Error(`Overpass timeout sau ${OVERPASS_TIMEOUT_MS / 1000} giây`); error.code = 'TIMEOUT'; throw error; }
-      if (!err.code) throw classifyOverpassError(0, err.message || 'Không kết nối được Overpass.');
-      throw err;
-    } finally {
-      clearTimeout(timeout);
-      signal.removeEventListener('abort', abortFromCaller);
-    }
+    } catch { signal.throwIfAborted(); }
+    throw new Error('Chưa xác định được địa chỉ. Hãy chọn điểm trên bản đồ, dùng vị trí hiện tại hoặc nhập vĩ độ, kinh độ.');
   }
-  async function overpass(point, radius, signal) {
-    if (!Number.isFinite(point.latitude) || point.latitude < -90 || point.latitude > 90 || !Number.isFinite(point.longitude) || point.longitude < -180 || point.longitude > 180) { const error = new Error('Tọa độ tìm kiếm không hợp lệ.'); error.code = 'INVALID_COORDINATES'; throw error; }
-    if (![1000, 3000, 5000, 10000, 25000].includes(radius)) { const error = new Error('Bán kính tìm kiếm không hợp lệ.'); error.code = 'INVALID_RADIUS'; throw error; }
-    const around = `["amenity"="pharmacy"](around:${radius},${point.latitude},${point.longitude})`;
-    const query = `[out:json][timeout:25];(node${around};way${around};relation${around};);out center tags;`;
-    const key = searchCacheKey(point, radius), cached = searchCache.get(key);
-    if (cached && Date.now() - cached.at < SEARCH_CACHE_TTL) { console.info('[Smart Pharmacy][Overpass] cache hit', { key, count: cached.items.length }); return cached.items; }
-    let lastError;
-    for (const endpoint of OVERPASS_ENDPOINTS) {
-      for (let attempt = 1; attempt <= OVERPASS_ATTEMPTS_PER_ENDPOINT; attempt++) {
-        if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-        try {
-          const items = await requestOverpass(endpoint, query, signal, point);
-          searchCache.set(key, { at: Date.now(), items });
-          if (searchCache.size > 40) searchCache.delete(searchCache.keys().next().value);
-          return items;
-        } catch (error) {
-          if (signal.aborted) throw error;
-          lastError = error;
-          console.warn('[Smart Pharmacy][Overpass] request failed ' + JSON.stringify({ endpoint, attempt, code: error.code, status: error.status, message: error.message }));
-          if (['INVALID_DATA', 'INVALID_JSON', 'HTML_RESPONSE', 'OVERPASS_ERROR'].includes(error.code)) break;
-          if (attempt < OVERPASS_ATTEMPTS_PER_ENDPOINT) {
-            const delay = error.retryAfter ?? (600 * (2 ** (attempt - 1)));
-            if (delay <= 30000) await waitForRetry(delay, signal);
-            else break;
-          }
-        }
-      }
+  function approvedDemoStores() {
+    const rows = jsonRead('sp_pharmacy_submissions_v1', []);
+    return Array.isArray(rows) ? rows.filter(p => p?.status === 'approved' && p.id && p.lat && p.lng)
+      .map(p => ({id:'demo/'+p.id, name:p.name, address:p.address, phone:p.phone, hours:p.hours,
+        point:{latitude:Number(p.lat),longitude:Number(p.lng)},source:'PharmaLink demo'})) : [];
+  }
+  async function nearby(point, radius, signal) {
+    const query = new URLSearchParams({ lat: point.latitude, lng: point.longitude, radius_km: radius / 1000 });
+    // Show local results while the other source is still pending on a slow connection.
+    const catalog = findNearbyPharmacies(point, radius, signal);
+    const registered = apiEnabled ? allPages('/api/pharmacies/nearby?' + query, { signal, auth: false })
+      .catch(error => {
+        signal.throwIfAborted();
+        if (error.status && error.status < 500) throw error;
+        // The public list contains only approved active stores. Apply the same GPS radius below.
+        return allPages('/api/pharmacies', {signal, auth:false});
+      }) : Promise.resolve(approvedDemoStores());
+    let partial;
+    const showFirst = data => {
+      if (!data.items.length || partial || signal.aborted) return;
+      partial = setTimeout(() => {
+        if (!signal.aborted) drawResults(data.items, point);
+      }, 150);
+    };
+    const [osm, db] = await Promise.allSettled([
+      catalog.then(data => { showFirst(merge(data, [])); return data; }),
+      registered.then(rows => { showFirst(merge({ elements: [] }, rows)); return rows; })
+    ]);
+    clearTimeout(partial);
+    signal.throwIfAborted();
+    if (!osm.value && !db.value?.length) throw osm.reason;
+    return { ...merge(osm.value || { elements: [] }, db.value || []), storeError: db.status === "rejected" };
+    function merge(data, rows) {
+      const stores = !apiEnabled ? rows : rows.map(row => ({
+        id: 'db/' + row.id, storeId: row.id, name: row.name, address: row.address,
+        phone: row.phone, hours: row.opening_time ? row.opening_time + ' – ' + row.closing_time : '',
+        point: { latitude: Number(row.lat), longitude: Number(row.lng) }, source: 'PharmaLink'
+      }));
+      return { ...data, items: stores.concat(data.elements.map(pharmacyFromOsm).filter(Boolean))
+        .map(p => ({ ...p, distance: haversine(point, p.point) }))
+        .filter(p => p.distance <= radius).sort((a, b) => a.distance - b.distance) };
     }
-    throw lastError || new Error('Tất cả endpoint Overpass đều không phản hồi.');
   }
   function drawResults(items, point) {
     clearMarkers(); state.pharmacies = items;
     const root = $('[data-results]'); root.replaceChildren();
-    if (!items.length) { const empty = document.createElement('div'); empty.className = 'empty-state'; empty.innerHTML = '<h3>Chưa tìm thấy nhà thuốc phù hợp trong khu vực này</h3><p>Bạn có thể thử tăng bán kính tìm kiếm.</p>'; root.append(empty); }
+    if (!items.length) { const empty = document.createElement('div'); empty.className = 'empty-state'; empty.innerHTML = '<h3>Không thấy nhà thuốc trong bán kính này</h3><p>OpenStreetMap không trả kết quả phù hợp quanh điểm đã chọn. Bạn có thể tăng bán kính hoặc thử khu vực khác.</p>'; root.append(empty); }
     items.forEach(p => {
       const card = document.createElement('article'); card.className = 'pharmacy-card'; card.dataset.pharmacyId = p.id;
       const h = document.createElement('h3'), name = document.createElement('button'); name.type='button'; name.className='pharmacy-name'; name.textContent=p.name; name.addEventListener('click',()=>renderDetail(p)); h.append(name); card.append(h);
       const address=document.createElement('p'); address.textContent=p.address; card.append(address);
-      const distance=document.createElement('p'); distance.className='pharmacy-distance'; distance.textContent=`Cách điểm tìm kiếm ${distanceLabel(p.distance)}`; card.append(distance);
+      const distance=document.createElement('p'); distance.className='pharmacy-distance'; distance.textContent=`${p.storeId ? 'PharmaLink · ' : p.source === 'PharmaLink demo' ? 'Thử nghiệm · ' : ''}Cách điểm tìm kiếm ${distanceLabel(p.distance)}`; card.append(distance);
       if(p.phone){const phone=document.createElement('p');phone.className='pharmacy-phone';phone.textContent=`Điện thoại: ${p.phone}`;card.append(phone);}
       if(p.hours){const hours=document.createElement('p');hours.className='pharmacy-status';hours.textContent=`Giờ hoạt động: ${p.hours}`;card.append(hours);}
       const actions=document.createElement('div');actions.className='pharmacy-card-actions';
       const directions=document.createElement('button');directions.type='button';directions.className='button button-primary';directions.textContent='Chỉ đường';directions.addEventListener('click',()=>getDirections(p));actions.append(directions);
       if(p.phone){const call=document.createElement('a');call.className='button button-secondary';call.href=`tel:${encodeURIComponent(p.phone)}`;call.textContent='Gọi nhà thuốc';actions.append(call);}
-      const msg=document.createElement('button');msg.type='button';msg.className='button button-secondary';msg.textContent='Nhắn tin';msg.addEventListener('click',()=>startConversation(p));actions.append(msg); card.append(actions); root.append(card);
+      const msg=document.createElement('button');msg.type='button';msg.className='button button-secondary';msg.textContent=apiEnabled && !p.storeId ? 'Chưa nhận tin' : 'Nhắn tin';msg.disabled=apiEnabled && !p.storeId;msg.addEventListener('click',()=>startConversation(p));actions.append(msg); card.append(actions); root.append(card);
+      if (!state.map) return;
       const marker=L.marker([p.point.latitude,p.point.longitude],{title:p.name,alt:p.name}).addTo(state.map).bindPopup(`<strong>${escapeHtml(p.name)}</strong><br>${escapeHtml(p.address)}`);
       marker.on('click',()=>{selectCard(p.id);if(state.routeLine)getDirections(p);}); state.markers.set(p.id,marker);
     });
-    $('[data-result-count]').textContent=`${items.length} nhà thuốc`;
-    if(items.length){const bounds=L.latLngBounds([[point.latitude,point.longitude],...items.map(p=>[p.point.latitude,p.point.longitude])]);state.map.fitBounds(bounds.pad(.18),{maxZoom:15});}
+    $('[data-result-count]').textContent=`${items.length} nhà thuốc${apiEnabled ? ' · '+items.filter(p=>p.storeId).length+' PharmaLink' : ' · '+items.filter(p=>p.source==='PharmaLink demo').length+' thử nghiệm'}`;
+    if(state.map && items.length){const bounds=L.latLngBounds([[point.latitude,point.longitude],...items.map(p=>[p.point.latitude,p.point.longitude])]);state.map.fitBounds(bounds.pad(.18),{maxZoom:15});}
   }
   function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
   function selectCard(id) { $$('.pharmacy-card').forEach(c=>c.classList.toggle('is-selected',c.dataset.pharmacyId===id)); const card=$(`[data-pharmacy-id="${CSS.escape(id)}"]`); card?.scrollIntoView({block:'nearest',behavior:'smooth'}); }
-  let searchController, activeSearchKey = '', activeSearchPromise = null;
-  function setFallbackNotice(active){const note=$('[data-fallback-note]');if(note)note.hidden=!active;}
+  let searchController;
   async function runSearch(query, coords = null) {
-    state.radius = Number($('#search-radius')?.value || 3000);
-    if(!coords&&query.trim()){state.lastQuery=query.trim();state.center=null;}
-    if (!coords && !query.trim()) { setStatus('[data-search-status]', 'Nhập địa chỉ hoặc khu vực để tìm kiếm.', 'error'); return; }
-    const key = `${coords ? `${coords.latitude.toFixed(5)},${coords.longitude.toFixed(5)}` : query.trim().toLocaleLowerCase('vi')}|${state.radius}`;
-    if (key === activeSearchKey && activeSearchPromise) return activeSearchPromise;
+    state.radius = Number($('#search-radius')?.value || 3000); if (!coords && !query.trim()) { setStatus('[data-search-status]','Nhập địa chỉ hoặc khu vực để tìm kiếm.','error'); return; }
     searchController?.abort(); searchController = new AbortController(); const { signal } = searchController;
-    activeSearchKey = key;
-    const button = $('[data-view="search"] [data-search-form] [type="submit"]'); if (button) button.disabled = true;
-    setFallbackNotice(false);
-    setStatus('[data-search-status]', 'Đang tìm nhà thuốc phù hợp…');
-    $('[data-map-help]').textContent = 'Đang tìm nhà thuốc trong khu vực đã chọn.';
-    activeSearchPromise = (async () => {
-      let searchPoint=coords||null;
-      try {
-        const point = coords || await geocode(query.trim(), signal); searchPoint=point; if (signal.aborted) return;
-        const items = await overpass(point, state.radius, signal); if (signal.aborted) return;
-        setCenter(point); drawResults(items, point);
-        setFallbackNotice(false);
-        setStatus('[data-search-status]', items.length ? `Tìm thấy ${items.length} nhà thuốc phù hợp trong khu vực này.` : 'Chưa tìm thấy nhà thuốc phù hợp trong khu vực này. Bạn có thể thử tăng bán kính tìm kiếm.', items.length ? 'success' : '');
-        $('[data-map-help]').textContent = items.length ? 'Chọn nhà thuốc trên bản đồ hoặc trong danh sách để xem chi tiết.' : 'Bạn có thể thử tăng bán kính tìm kiếm.';
-        setStatus('[data-map-status]', items.length ? `${items.length} nhà thuốc được tìm thấy.` : 'Chưa tìm thấy nhà thuốc phù hợp.');
-      } catch (err) {
-        if (signal.aborted) return;
-        if (err.code === 'GEOCODE_NOT_FOUND') {setStatus('[data-search-status]', err.message, 'error');$('[data-map-help]').textContent='Không tìm thấy địa chỉ. Hãy thử thêm tên đường, phường hoặc thành phố.';}
-        else {
-          if(fallbackEligible(err)){
-            try{const point=searchPoint||state.center;if(point){const items=await localFallback(point,state.radius);if(signal.aborted)return;if(items.length){setCenter(point);drawResults(items,point);setFallbackNotice(true);setStatus('[data-search-status]','Đang hiển thị các nhà thuốc phù hợp trong khu vực. Thông tin có thể chưa được cập nhật mới nhất.','warning');$('[data-map-help]').textContent='Chọn nhà thuốc trên bản đồ hoặc trong danh sách để xem chi tiết.';setStatus('[data-map-status]',`${items.length} nhà thuốc được tìm thấy.`);return;}err.localFallbackEmpty=true;}}catch(fallbackError){err.localFallbackError=fallbackError.message;console.error('[Smart Pharmacy][Local fallback] request failed '+JSON.stringify({url:new URL('data/pharmacies/vietnam.json',document.baseURI).href,error:fallbackError.message}));}
-          }
-          console.error('[Smart Pharmacy][Search] request failed '+JSON.stringify({code:err.code||'UNKNOWN',status:err.status??null,message:err.message,localFallbackEmpty:Boolean(err.localFallbackEmpty),localFallbackError:err.localFallbackError||null}));
-          setFallbackNotice(false);
-          setStatus('[data-search-status]', 'Hiện chưa thể tải danh sách nhà thuốc. Vui lòng thử lại sau.', 'error');
-          $('[data-map-help]').textContent = state.pharmacies.length ? 'Các kết quả đã tải trước đó vẫn đang hiển thị.' : 'Vui lòng thử tìm lại sau.';
-        }
-      } finally {
-        if (activeSearchKey === key) { if (button) button.disabled = false; activeSearchPromise = null; activeSearchKey = ''; }
-      }
-    })();
-    return activeSearchPromise;
+    const button = $('[data-view="search"] [data-search-form] [type="submit"]'); if(button) button.disabled=true;
+    setStatus('[data-search-status]','Đang xác định điểm và tìm dữ liệu OpenStreetMap…'); $('[data-result-count]').textContent='Đang tìm…'; $('[data-map-help]').textContent='Đang tải nhà thuốc từ OpenStreetMap…';
+    try {
+      const point = coords || await geocode(query.trim(), signal); if(signal.aborted)return;
+      setCenter(point); const data = await nearby(point, state.radius, signal); if(signal.aborted)return;
+      const items = data.items;
+      drawResults(items, point); const where=point.label ? ` gần ${point.label.split(',').slice(0,2).join(',')}` : '';
+      setStatus('[data-search-status]',items.length ? `Tìm thấy ${items.length} nhà thuốc${where}. ${data.catalogUpdatedAt ? 'Danh mục OSM ngày ' + new Date(data.catalogUpdatedAt).toLocaleDateString('vi-VN') : ''}` : `Không có nhà thuốc trong bán kính ${distanceLabel(state.radius)}${where}.`,items.length?'success':'');
+      if (data.storeError) setStatus('[data-search-status]', 'Chưa tải được nhà thuốc PharmaLink. Kiểm tra kết nối và tìm lại.', 'warning');
+      if (state.tileError) $('[data-map-help]').textContent='Nền bản đồ chưa tải được. Bạn vẫn có thể dùng danh sách nhà thuốc.';
+      else $('[data-map-help]').textContent='Chọn marker hoặc thẻ kết quả để xem chi tiết.';
+      setStatus('[data-map-status]',`${items.length} điểm trên bản đồ.`);
+    } catch(err) { if(signal.aborted)return; clearMarkers(); state.pharmacies=[]; $('[data-results]').replaceChildren(); const box=document.createElement('div');box.className='empty-state';const h=document.createElement('h3');h.textContent='Không thể tải kết quả thật';const p=document.createElement('p');p.textContent=`${err.message} Kiểm tra kết nối hoặc thử lại sau.`;box.append(h,p);$('[data-results]').append(box);$('[data-result-count]').textContent='Dịch vụ chưa phản hồi';setStatus('[data-search-status]',`Không tải được dữ liệu dịch vụ bản đồ: ${err.message}`,'error');$('[data-map-help]').textContent='Không có dữ liệu được xác nhận; hãy thử lại sau.';
+    } finally { if(button && searchController.signal === signal)button.disabled=false; }
   }
   $$('[data-search-form]').forEach(form=>form.addEventListener('submit',e=>{e.preventDefault();const query=form.querySelector('[name=q]').value;$$('[data-search-form] [name=q]').forEach(i=>i.value=query);if(location.hash!=='#search')routeLink('search');setTimeout(()=>runSearch(query),0);}));
-  $('#search-radius').addEventListener('change',()=>{state.radius=Number($('#search-radius').value);if(state.center)runSearch('',state.center);else if(state.lastQuery)runSearch(state.lastQuery);});
+  $('#search-radius').addEventListener('change',()=>{state.radius=Number($('#search-radius').value);if(state.center)runSearch('',state.center);});
   document.addEventListener('smartpharmacy:location-found',e=>{if(location.hash!=='#search')routeLink('search');setTimeout(()=>runSearch('',e.detail),0);});
 
   function renderDetail(p) {
     state.current=p; const root=$('[data-pharmacy-detail]');root.className='detail-content';root.replaceChildren();
-    const ey=document.createElement('p');ey.className='eyebrow';ey.textContent='Thông tin nhà thuốc';const title=document.createElement('h1');title.textContent=p.name;
+    const ey=document.createElement('p');ey.className='eyebrow';ey.textContent='Thông tin nhà thuốc · OpenStreetMap';const title=document.createElement('h1');title.textContent=p.name;
     const grid=document.createElement('div');grid.className='detail-grid';const info=document.createElement('section');info.className='detail-card';const heading=document.createElement('h2');heading.textContent='Thông tin có trên bản đồ';info.append(heading);const dl=document.createElement('dl');dl.className='detail-info';[['Địa chỉ',p.address],['Điện thoại',p.phone],['Giờ hoạt động',p.hours],['Khoảng cách',p.distance!=null?distanceLabel(p.distance):'']].forEach(([k,v])=>{if(v){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;dl.append(dt,dd);}});info.append(dl);
-    const about=document.createElement('section');about.className='detail-card';const aboutHeading=document.createElement('h2');aboutHeading.textContent='Lưu ý';const text=document.createElement('p');text.className='detail-intro';text.textContent='Một số thông tin có thể chưa đầy đủ hoặc chưa được cập nhật. Vui lòng liên hệ nhà thuốc để xác nhận.';const actions=document.createElement('div');actions.className='detail-actions';
+    const about=document.createElement('section');about.className='detail-card';const aboutHeading=document.createElement('h2');aboutHeading.textContent='Nguồn thông tin';const text=document.createElement('p');text.className='detail-intro';text.textContent='Thông tin do cộng đồng OpenStreetMap cung cấp và có thể thiếu hoặc chưa cập nhật.';const actions=document.createElement('div');actions.className='detail-actions';
     if(p.phone){const call=document.createElement('a');call.className='button button-primary';call.href=`tel:${encodeURIComponent(p.phone)}`;call.textContent='Gọi nhà thuốc';actions.append(call);}
-    const chat=document.createElement('button');chat.type='button';chat.className='button button-secondary';chat.textContent='Nhắn tin (DEMO)';chat.addEventListener('click',()=>startConversation(p));actions.append(chat);
+    const chat=document.createElement('button');chat.type='button';chat.className='button button-secondary';chat.textContent=!apiEnabled ? 'Nhắn tin (DEMO)' : p.storeId ? 'Nhắn tin' : 'Chưa nhận tin';chat.disabled=apiEnabled && !p.storeId;chat.addEventListener('click',()=>startConversation(p));actions.append(chat);
     const direction=document.createElement('button');direction.type='button';direction.className='button button-secondary';direction.textContent='Tính đường đi';direction.addEventListener('click',()=>getDirections(p));actions.append(direction);
     about.append(aboutHeading,text,actions);grid.append(info,about);root.append(ey,title,grid);if(location.hash!==`#detail/${encodeURIComponent(p.id)}`)routeLink(`detail/${encodeURIComponent(p.id)}`);
   }
-  function renderUnavailableDetail(){const root=$('[data-pharmacy-detail]');root.className='detail-empty';root.innerHTML='<p class="eyebrow">Thông tin nhà thuốc</p><h1>Không còn dữ liệu chi tiết</h1><p>Hãy tìm lại nhà thuốc để xem thông tin hiện có.</p><a class="button button-secondary" href="#search">Tìm nhà thuốc</a>';}
+  function renderUnavailableDetail(){const root=$('[data-pharmacy-detail]');root.className='detail-empty';root.innerHTML='<p class="eyebrow">Thông tin nhà thuốc</p><h1>Không còn dữ liệu chi tiết</h1><p>Hãy tìm lại nhà thuốc từ dữ liệu OpenStreetMap đang có.</p><a class="button button-secondary" href="#search">Tìm nhà thuốc</a>';}
   function selectCardById(id){selectCard(id);const marker=state.markers.get(id);marker?.openPopup();}
   async function getDirections(p) {
-    if(!state.center){setStatus('[data-search-status]','Hãy chọn điểm tìm kiếm hoặc dùng vị trí hiện tại trước.','error');routeLink('search');return;}
+    if(!state.center || !state.map){setStatus('[data-search-status]','Hãy chọn điểm tìm kiếm hoặc dùng vị trí hiện tại trước.','error');routeLink('search');return;}
     routeLink('search');
     clearDirections();
     const request=++state.routeRequest, controller=new AbortController(); state.routeController=controller;
@@ -308,9 +294,9 @@
     $('[data-directions-title]').textContent=`Đến ${p.name}`;
     $('[data-directions-summary]').textContent='Đang yêu cầu tuyến đường từ OSRM…';
     $('[data-directions-status]').textContent=''; setStatus('[data-search-status]','Đang tính tuyến đường bằng OSRM…');
+    const url=`https://router.project-osrm.org/route/v1/driving/${start.longitude},${start.latitude};${end.longitude},${end.latitude}?overview=full&geometries=geojson&steps=true&alternatives=false`;
     const timeout=setTimeout(()=>controller.abort(),20000);
     try {
-      const url=`https://router.project-osrm.org/route/v1/driving/${start.longitude},${start.latitude};${end.longitude},${end.latitude}?overview=full&geometries=geojson&steps=true&alternatives=false`;
       const res=await fetch(url,{signal:controller.signal});
       if(!res.ok)throw new Error(`OSRM trả HTTP ${res.status}`);
       const data=await res.json();
@@ -366,42 +352,109 @@
   }
   $('[data-clear-directions]').addEventListener('click',()=>{clearDirections();setStatus('[data-search-status]','Đã thoát chế độ chỉ đường.');});
 
-  state.conversations=jsonRead(STORE.chats,[]);if(!Array.isArray(state.conversations))state.conversations=[];
-  function conversationName(c){return c.pharmacyName||'Nhà thuốc đã liên hệ';}
-  function conversationAddress(c){return c.address||'Hội thoại demo lưu trên thiết bị';}
-  function startConversation(p) {
-    const customer=jsonRead(STORE.profile,{}),identity={customerName:customer?.name||'Khách hàng',customerEmail:customer?.email||'',customerAvatar:customer?.avatar||''};
-    let c=state.conversations.find(x=>x.pharmacyId===p.id);if(!c){c={id:`demo-${p.id}`,pharmacyId:p.id,pharmacyName:p.name,address:p.address,messages:[],updatedAt:new Date().toISOString(),...identity};state.conversations.unshift(c);}else Object.assign(c,identity,{pharmacyName:p.name,address:p.address});saveChats();
+  state.conversations=apiEnabled ? [] : jsonRead(STORE.chats,[]);if(!Array.isArray(state.conversations))state.conversations=[];
+  const chatError = error => setStatus('[data-chat-status]', error.message, 'error');
+  let chatRevision = 0;
+  async function refreshChat(openId) {
+    if (!customer()) return;
+    const revision = ++chatRevision;
+    const { data } = await apiRequest('/api/messaging/threads');
+    if (revision !== chatRevision) return;
+    state.conversations = data.map(t => ({
+      ...t, pharmacyId: 'db/' + t.pharmacyId, address: t.pharmacyAddress,
+      messages: t.latestMessage ? [{ text: t.latestMessage }] : [], updatedAt: t.latestAt || Date.now()
+    }));
+    renderConversations();
+    const selected = state.conversations.find(t => t.id === (openId || state.conversation?.id));
+    if (!selected) return;
+    const result = await apiRequest('/api/messaging/threads/' + selected.id + '/messages');
+    if (revision !== chatRevision) return;
+    selected.messages = result.data.map(m => ({ from: m.sender, text: m.body, imageId: m.hasImage ? m.id : null, createdAt: m.sentAt }));
+    if (openId) selectConversation(selected);
+    else if (state.conversation?.id === selected.id && JSON.stringify(selected.messages) !== JSON.stringify(state.conversation.messages)) {
+      state.conversation = selected;
+      renderMessages();
+    }
+  }
+  if (apiEnabled) {
+    $('#message-input').maxLength = 1000;
+    setInterval(() => {
+      if (!document.hidden && state.route === 'messages') refreshChat().catch(chatError);
+    }, 6000);
+  }
+  async function startConversation(p) {
+    if (apiEnabled) {
+      if (!customer()) { routeLink('profile'); $('[data-signin]').click(); return; }
+      if (!p.storeId) {
+        setStatus('[data-search-status]', 'Nhà thuốc này chưa có tài khoản được duyệt.', 'warning');
+        routeLink('search'); return;
+      }
+      routeLink('messages');
+      try {
+        const { data } = await apiRequest('/api/messaging/threads', { method: 'POST', body: { pharmacyId: p.storeId } });
+        await refreshChat(data.id);
+      } catch (error) { chatError(error); }
+      return;
+    }
+    const demoCustomer=jsonRead(STORE.profile,{}),identity={customerName:demoCustomer?.name||'Khách hàng',customerEmail:demoCustomer?.email||'',customerAvatar:demoCustomer?.avatar||''};
+    let c=state.conversations.find(x=>x.pharmacyId===p.id);if(!c){c={id:`demo-${p.id}`,pharmacyId:p.id,pharmacyName:p.name,address:p.address,messages:[],updatedAt:new Date().toISOString(),...identity};state.conversations.unshift(c);}else Object.assign(c,identity);saveChats();
     state.conversation=c;routeLink('messages');setTimeout(()=>selectConversation(c),0);
   }
   function renderConversations() {
     const root=$('[data-conversations]');root.replaceChildren();const q=$('.conversation-search input').value.trim().toLocaleLowerCase('vi');
-    const matches=state.conversations.filter(c=>`${conversationName(c)} ${conversationAddress(c)} ${c.messages.at(-1)?.text||''}`.toLocaleLowerCase('vi').includes(q));
-    if(!matches.length){const box=document.createElement('div');box.className='empty-state compact';const h=document.createElement('h2');h.textContent=q?'Không tìm thấy cuộc trò chuyện':'Chưa có cuộc trò chuyện';const p=document.createElement('p');p.textContent=q?'Thử từ khóa khác.':'Mở một nhà thuốc từ kết quả rồi chọn Nhắn tin. Hội thoại được lưu cục bộ dạng DEMO.';box.append(h,p);root.append(box);}
-    matches.forEach(c=>{const b=document.createElement('button');b.type='button';b.className='conversation-item';b.setAttribute('aria-current',String(state.conversation?.id===c.id));const a=document.createElement('span');a.className='avatar';a.textContent='+';a.setAttribute('aria-hidden','true');const copy=document.createElement('span');copy.className='conversation-item-copy';const top=document.createElement('span');top.className='conversation-item-top';const name=document.createElement('strong');name.textContent=conversationName(c);const time=document.createElement('time');time.textContent=new Date(c.updatedAt).toLocaleDateString('vi-VN');top.append(name,time);const last=document.createElement('p');last.textContent=c.messages.at(-1)?.text|| (c.messages.at(-1)?.image?'Đã gửi ảnh':'Bắt đầu trò chuyện');copy.append(top,last);b.append(a,copy);b.addEventListener('click',()=>selectConversation(c));root.append(b);});
-    updateAttachmentAvailability();
-    $('[data-demo-chip]').hidden=false;setStatus('[data-chat-status]','DEMO · Hội thoại và ảnh chỉ lưu trên thiết bị này; nhà thuốc không nhận được tin nhắn.','warning');
+    const matches=state.conversations.filter(c=>`${c.pharmacyName} ${c.address} ${c.messages.at(-1)?.text||''}`.toLocaleLowerCase('vi').includes(q));
+    if(!matches.length){const box=document.createElement('div');box.className='empty-state compact';const h=document.createElement('h2');h.textContent=q?'Không tìm thấy cuộc trò chuyện':'Chưa có cuộc trò chuyện';const p=document.createElement('p');p.textContent=q?'Thử từ khóa khác.':'Mở một nhà thuốc từ kết quả rồi chọn Nhắn tin.' + (apiEnabled ? '' : ' Hội thoại được lưu cục bộ dạng DEMO.');box.append(h,p);root.append(box);}
+    matches.forEach(c=>{const b=document.createElement('button');b.type='button';b.className='conversation-item';b.setAttribute('aria-current',String(state.conversation?.id===c.id));const a=document.createElement('span');a.className='avatar';a.textContent='+';a.setAttribute('aria-hidden','true');const copy=document.createElement('span');copy.className='conversation-item-copy';const top=document.createElement('span');top.className='conversation-item-top';const name=document.createElement('strong');name.textContent=c.pharmacyName;const time=document.createElement('time');time.textContent=new Date(c.updatedAt).toLocaleDateString('vi-VN');top.append(name,time);const last=document.createElement('p');last.textContent=c.messages.at(-1)?.text|| (c.messages.at(-1)?.image?'Đã gửi ảnh':'Bắt đầu trò chuyện');copy.append(top,last);b.append(a,copy);b.addEventListener('click',()=>apiEnabled ? refreshChat(c.id).catch(chatError) : selectConversation(c));root.append(b);});
+    if (apiEnabled) {
+      $('[data-demo-chip]').hidden = true;
+      setStatus('[data-chat-status]', customer() ? '' : 'Vui lòng đăng nhập để nhắn tin.');
+      return;
+    }
+    $('[data-demo-chip]').hidden=false;setStatus('[data-chat-status]','DEMO · Hội thoại và ảnh chỉ lưu trên thiết bị này; nhà thuốc có thể xem trong Hộp thư trên cùng trình duyệt.','warning');
   }
-  function selectConversation(c) { state.conversation=c;$('.chat-panel').closest('[data-messenger]').dataset.chatOpen='true';$('[data-chat-title]').textContent=conversationName(c);$('[data-chat-subtitle]').textContent=conversationAddress(c);const link=$('[data-chat-detail]');link.hidden=false;link.onclick=e=>{e.preventDefault();const p=state.pharmacies.find(x=>x.id===c.pharmacyId);if(p)renderDetail(p);else routeLink('search');};$('[data-message-form] textarea').disabled=false;updateAttachmentAvailability();renderMessages();renderConversations(); }
-  function renderMessages() {const root=$('[data-messages]');root.replaceChildren();const msgs=state.conversation?.messages||[];if(!msgs.length){const empty=document.createElement('div');empty.className='empty-state';const h=document.createElement('h2');h.textContent='Bắt đầu cuộc trò chuyện';const p=document.createElement('p');p.textContent='Đây là mô phỏng frontend. Tin nhắn sẽ không được gửi tới nhà thuốc.';empty.append(h,p);root.append(empty);return;}msgs.forEach(m=>appendMessage(m));root.scrollTop=root.scrollHeight;}
-  function appendMessage(m) {const root=$('[data-messages]'),bubble=document.createElement('article');bubble.className='message'+(m.from==='pharmacy'?'':' is-own');if(m.text){const body=document.createElement('div');body.textContent=m.text;bubble.append(body);}if(m.image){const img=document.createElement('img');img.className='message-image';img.src=m.image;img.alt=m.imageName||'Ảnh demo';img.addEventListener('click',()=>openImage(img.src,img.alt));bubble.append(img);}const time=document.createElement('time');time.textContent=new Date(m.createdAt).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'});bubble.append(time);root.append(bubble);}
-  $('.conversation-search input').addEventListener('input',renderConversations);$('[data-refresh-conversations]').addEventListener('click',()=>{state.conversations=jsonRead(STORE.chats,[]);renderConversations();});
+  function selectConversation(c) { state.conversation=c;$('.chat-panel').closest('[data-messenger]').dataset.chatOpen='true';$('[data-chat-title]').textContent=c.pharmacyName;$('[data-chat-subtitle]').textContent=c.address||'Hội thoại demo lưu trên thiết bị';const link=$('[data-chat-detail]');link.hidden=false;link.onclick=e=>{e.preventDefault();const p=state.pharmacies.find(x=>x.id===c.pharmacyId);if(p)renderDetail(p);else routeLink('search');};$('[data-message-form] textarea').disabled=false;renderMessages();renderConversations(); }
+  function renderMessages() {const root=$('[data-messages]');root.replaceChildren();const msgs=state.conversation?.messages||[];if(!msgs.length){const empty=document.createElement('div');empty.className='empty-state';const h=document.createElement('h2');h.textContent='Bắt đầu cuộc trò chuyện';const p=document.createElement('p');p.textContent=apiEnabled?'Gửi tin nhắn đầu tiên cho nhà thuốc.':'Đây là mô phỏng frontend. Nhà thuốc xem tin nhắn trong Hộp thư trên cùng trình duyệt.';empty.append(h,p);root.append(empty);return;}msgs.forEach(m=>appendMessage(m));root.scrollTop=root.scrollHeight;}
+  function appendMessage(m) {const root=$('[data-messages]'),bubble=document.createElement('article');bubble.className='message'+(m.from==='pharmacy'?'':' is-own');if(m.text){const body=document.createElement('div');body.textContent=m.text;bubble.append(body);}if(m.image || m.imageId){const img=document.createElement('img');img.className='message-image';if(m.imageId)loadImage(img,m.imageId);else img.src=m.image;img.alt=m.imageName||'Ảnh demo';img.addEventListener('click',()=>openImage(img.src,img.alt));bubble.append(img);}const time=document.createElement('time');time.textContent=new Date(m.createdAt).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'});bubble.append(time);root.append(bubble);}
+  $('.conversation-search input').addEventListener('input',renderConversations);$('[data-refresh-conversations]').addEventListener('click',()=>{if(apiEnabled)return refreshChat().catch(chatError);state.conversations=jsonRead(STORE.chats,[]);renderConversations();});
   $('[data-back-conversations]').addEventListener('click',()=>{$('[data-messenger]').dataset.chatOpen='false';});
   const imageInput=$('[data-image-input]'), preview=$('[data-attachment-preview]');
-  function updateAttachmentAvailability(){const button=$('[data-attach-image]');if(button)button.disabled=!state.conversation;}
-  $('[data-attach-image]').addEventListener('click',()=>{if(!state.conversation)return;imageInput.click()});
+  $('[data-attach-image]').addEventListener('click',()=>imageInput.click());
   function clearAttachment(){if(state.attachment?.url)URL.revokeObjectURL(state.attachment.url);state.attachment=null;imageInput.value='';preview.hidden=true;preview.replaceChildren();updateSend();}
   function updateSend(){const text=$('#message-input').value.trim();$('[data-message-form] [type=submit]').disabled=!state.conversation||(!text&&!state.attachment);}
-  imageInput.addEventListener('change',()=>{const file=imageInput.files?.[0];if(!file)return;if(!file.type.startsWith('image/')){setStatus('[data-chat-status]','Chỉ chọn tệp hình ảnh.','error');clearAttachment();return;}if(file.size>2*1024*1024){setStatus('[data-chat-status]','Ảnh demo tối đa 2 MB để phù hợp giới hạn lưu trữ trên trình duyệt.','error');clearAttachment();return;}clearAttachment();state.attachment={file,url:URL.createObjectURL(file)};preview.hidden=false;const row=document.createElement('div');row.className='preview-row';const img=document.createElement('img');img.className='preview-thumb';img.src=state.attachment.url;img.alt='Xem trước ảnh';const meta=document.createElement('div');meta.className='preview-meta';const name=document.createElement('strong');name.textContent=file.name;const size=document.createElement('span');size.textContent=`${(file.size/1024/1024).toFixed(1)} MB · DEMO`;meta.append(name,size);const cancel=document.createElement('button');cancel.type='button';cancel.className='preview-cancel';cancel.textContent='Hủy';cancel.addEventListener('click',clearAttachment);row.append(img,meta,cancel);preview.append(row);setStatus('[data-chat-status]','DEMO · Ảnh chỉ được lưu trên thiết bị này, không được tải lên nhà thuốc.','warning');updateSend();});
+  imageInput.addEventListener('change',()=>{const file=imageInput.files?.[0];if(!file)return;if(!file.type.startsWith('image/')){setStatus('[data-chat-status]','Chỉ chọn tệp hình ảnh.','error');clearAttachment();return;}if(file.size>2*1024*1024){setStatus('[data-chat-status]','Ảnh tối đa 2 MB.','error');clearAttachment();return;}clearAttachment();state.attachment={file,url:URL.createObjectURL(file)};preview.hidden=false;const row=document.createElement('div');row.className='preview-row';const img=document.createElement('img');img.className='preview-thumb';img.src=state.attachment.url;img.alt='Xem trước ảnh';const meta=document.createElement('div');meta.className='preview-meta';const name=document.createElement('strong');name.textContent=file.name;const size=document.createElement('span');size.textContent=`${(file.size/1024/1024).toFixed(1)} MB · DEMO`;meta.append(name,size);const cancel=document.createElement('button');cancel.type='button';cancel.className='preview-cancel';cancel.textContent='Hủy';cancel.addEventListener('click',clearAttachment);row.append(img,meta,cancel);preview.append(row);setStatus('[data-chat-status]','DEMO · Ảnh chỉ được lưu trên thiết bị này, không được tải lên nhà thuốc.','warning');updateSend();});
+  installEnterToSend($('#message-input'), $('[data-message-form]'));
   $('#message-input').addEventListener('input',updateSend);
-  $('[data-message-form]').addEventListener('submit',e=>{e.preventDefault();if(!state.conversation)return;const text=$('#message-input').value.trim(),file=state.attachment?.file;if(!text&&!file)return;const commit=image=>{state.conversation.messages.push({from:'customer',text,image,imageName:file?.name,createdAt:new Date().toISOString()});state.conversation.updatedAt=new Date().toISOString();state.conversation.unreadForPharmacy=(Number(state.conversation.unreadForPharmacy)||0)+1;state.conversations.sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));if(saveChats()){renderMessages();renderConversations();$('#message-input').value='';clearAttachment();setStatus('[data-chat-status]','DEMO · Đã lưu trên thiết bị này; nhà thuốc không nhận được tin nhắn.','warning');}};if(!file){commit(null);return;}const reader=new FileReader();reader.onload=()=>commit(String(reader.result));reader.onerror=()=>setStatus('[data-chat-status]','Không đọc được ảnh đã chọn.','error');reader.readAsDataURL(file);});
+  $('[data-message-form]').addEventListener('submit',async e=>{e.preventDefault();if(!state.conversation)return;const text=$('#message-input').value.trim(),file=state.attachment?.file;if(!text&&!file)return;if (apiEnabled) {
+      try {
+        await apiRequest('/api/messaging/threads/' + state.conversation.id + '/messages', { method: 'POST', body: { body: text, image: await readImage(file) } });
+        $('#message-input').value = '';
+        clearAttachment();
+        await refreshChat();
+      } catch (error) { chatError(error); }
+      return;
+    }
+    const commit=image=>{state.conversation.messages.push({from:'customer',text,image,imageName:file?.name,createdAt:new Date().toISOString()});state.conversation.updatedAt=new Date().toISOString();state.conversation.unreadForPharmacy=(Number(state.conversation.unreadForPharmacy)||0)+1;state.conversations.sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));if(saveChats()){renderMessages();renderConversations();$('#message-input').value='';clearAttachment();setStatus('[data-chat-status]','DEMO · Đã lưu trên thiết bị này; nhà thuốc có thể xem trong Hộp thư trên cùng trình duyệt.','warning');}};if(!file){commit(null);return;}const reader=new FileReader();reader.onload=()=>commit(String(reader.result));reader.onerror=()=>setStatus('[data-chat-status]','Không đọc được ảnh đã chọn.','error');reader.readAsDataURL(file);});
   const viewer=$('[data-image-viewer]');function openImage(src,alt){const img=$('img',viewer);img.src=src;img.alt=alt;viewer.showModal();} $('[data-close-viewer]').addEventListener('click',()=>viewer.close());viewer.addEventListener('click',e=>{if(e.target===viewer)viewer.close();});
 
-  function renderProfile(){const profile=jsonRead(STORE.profile,null),button=$('[data-signin]');if(profile){$('[data-profile-name]').textContent=profile.name;$('[data-profile-role]').textContent=`${profile.email||'Thông tin lưu cục bộ'} · Hồ sơ DEMO`;button.textContent='Chỉnh sửa hồ sơ';}else{$('[data-profile-name]').textContent='Chưa tạo hồ sơ demo';$('[data-profile-role]').textContent='Tạo hồ sơ thử nghiệm và lưu trên thiết bị này.';button.textContent='Tạo hồ sơ DEMO';}setStatus('[data-profile-status]',profile?'DEMO · Hồ sơ lưu trên thiết bị này, chưa kết nối tài khoản.':'');}
-  $('[data-signin]').addEventListener('click',()=>{const profile=jsonRead(STORE.profile,null),form=$('[data-profile-form]');form.elements.name.value=profile?.name||'';form.elements.email.value=profile?.email||'';$('[data-profile-dialog]').showModal();});
+  function renderProfile(){const profile=jsonRead(STORE.profile,null),button=$('[data-signin]');if(profile){$('[data-profile-name]').textContent=profile.name;$('[data-profile-role]').textContent=`${profile.email||'Thông tin lưu cục bộ'} · Hồ sơ DEMO`;button.textContent='Chỉnh sửa hồ sơ';}else{$('[data-profile-name]').textContent='Chưa tạo hồ sơ demo';$('[data-profile-role]').textContent='Tạo hồ sơ thử nghiệm và lưu trên thiết bị này.';button.textContent='Tạo hồ sơ DEMO';}renderHealthSummary(profile?.email);setStatus('[data-profile-status]',profile?'DEMO · Hồ sơ lưu trên thiết bị này, chưa kết nối tài khoản.':'');}
+  function renderHealthSummary(email) {
+    const target = $('[data-health-summary]'); target.replaceChildren();
+    if (!email) return;
+    try {
+      const health = customerProfile(email);
+      for (const [label, value] of [['Số điện thoại', health.phone], ['Địa chỉ', health.address], ['Tiền sử bệnh', health.history], ['Dị ứng', health.allergies]]) {
+        const line = document.createElement('p'), title = document.createElement('strong');
+        title.textContent = label + ': '; line.append(title, document.createTextNode(value || 'Chưa nhập')); target.append(line);
+      }
+    } catch { target.textContent = 'Chưa đọc được thông tin hồ sơ.'; }
+  }
+  const renderAccount = apiEnabled ? installProfile(() => refreshCustomerOrders(true)) : null;
+  if (!apiEnabled) {
+  $('[data-signin]').addEventListener('click',()=>{const profile=jsonRead(STORE.profile,null),form=$('[data-profile-form]');form.elements.name.value=profile?.name||'';form.elements.email.value=profile?.email||'';const saved=customerProfile(profile?.email);for(const key of ['phone','address','history','allergies'])form.elements[key].value=saved[key]||'';const status=form.querySelector('[data-health-status]');if(status)status.textContent='';$('[data-profile-dialog]').showModal();});
   $('[data-profile-cancel]').addEventListener('click',()=>$('[data-profile-dialog]').close());
-  $('[data-profile-form]').addEventListener('submit',e=>{e.preventDefault();const form=e.currentTarget;if(!form.reportValidity())return;try{localStorage.setItem(STORE.profile,JSON.stringify({name:form.elements.name.value.trim(),email:form.elements.email.value.trim()}));$('[data-profile-dialog]').close();renderProfile();setStatus('[data-profile-status]','Đã lưu hồ sơ demo trên thiết bị này.','success');}catch{setStatus('[data-profile-status]','Không thể lưu hồ sơ vào localStorage.','error');}});
+  $('[data-profile-form]').addEventListener('submit',e=>{e.preventDefault();const form=e.currentTarget;if(!form.reportValidity())return;try{saveCustomerProfile(form.elements.email.value,Object.fromEntries(new FormData(form)));localStorage.setItem(STORE.profile,JSON.stringify({name:form.elements.name.value.trim(),email:form.elements.email.value.trim()}));$('[data-profile-dialog]').close();renderProfile();refreshCustomerOrders(true);setStatus('[data-profile-status]','Đã lưu hồ sơ demo trên thiết bị này.','success');}catch(error){let status=$('[data-profile-form] [data-health-status]');if(!status){status=document.createElement('p');status.dataset.healthStatus='';status.setAttribute('role','status');$('[data-profile-form]').append(status);}status.textContent=error.message||'Không thể lưu hồ sơ.';}});
 
-  window.addEventListener('storage',e=>{if(e.key===STORE.chats){state.conversations=jsonRead(STORE.chats,[]);if(state.conversation)state.conversation=state.conversations.find(c=>c.id===state.conversation.id)||state.conversation;renderConversations();renderMessages();}});
+  window.addEventListener('storage',e=>{if(e.key===STORE.profile||e.key?.startsWith('sp_demo_customer_profile:'))renderProfile();if(e.key===STORE.chats){state.conversations=jsonRead(STORE.chats,[]);if(state.conversation)state.conversation=state.conversations.find(c=>c.id===state.conversation.id)||state.conversation;renderConversations();renderMessages();}});
+  }
   parseRoute();
 })();

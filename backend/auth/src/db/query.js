@@ -50,7 +50,7 @@ const expression = (name, field) => {
   if (field === '_id') return '`id`';
   if (INDEXED[name]?.has(field)) return `\`${camelToSnake(field)}\``;
   const expr = `JSON_UNQUOTE(JSON_EXTRACT(payload, '${path(field)}'))`;
-  if (NUMBER_FIELDS.has(field)) return `CAST(${expr} AS DECIMAL(20,0))`;
+  if (NUMBER_FIELDS.has(field)) return `CAST(NULLIF(${expr}, 'null') AS DECIMAL(20,0))`;
   return expr;
 };
 const bindValue = (value) => {

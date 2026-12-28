@@ -14,19 +14,16 @@ export function customerProfile(email) {
 }
 
 export function saveCustomerProfile(email, values) {
-  const { phone, address, history, allergies, shareWith, consent } = values;
-  const recipient = consent ? accountKey(shareWith) : '';
-  if (consent && !recipient) throw new Error('Hãy nhập email nhà thuốc được phép xem thông tin.');
+  const { phone, address, history, allergies } = values;
   localStorage.setItem(profilePrefix + accountKey(email), JSON.stringify({
     phone: phone.trim(), address: address.trim(), history: history.trim(), allergies: allergies.trim(),
-    shareWith: recipient,
   }));
 }
 
 export function sharedHealth(customerEmail, ownerEmail) {
   if (!customerEmail || !ownerEmail) return null;
   const profile = customerProfile(customerEmail);
-  if (profile.shareWith !== accountKey(ownerEmail)) return null;
+  if (!profile.history && !profile.allergies) return null;
   return { history: profile.history, allergies: profile.allergies };
 }
 
@@ -52,14 +49,16 @@ export function listDemoOrders(role, email) {
 }
 
 function recipientExists(email) {
-  return (read('smartPharmacyAccounts') || []).some(account =>
+  const profile = read('smart-pharmacy.demo.profile.v1');
+  return (Boolean(accountKey(email)) && accountKey(profile?.email) === accountKey(email)) ||
+    (read('smartPharmacyAccounts') || []).some(account =>
     account.role === 'customer' && accountKey(account.email) === accountKey(email));
 }
 
 export function sendDemoOrder(draft) {
   const customerEmail = accountKey(draft.customerEmail);
   if (!recipientExists(customerEmail)) {
-    throw new Error('Chưa thấy tài khoản khách hàng này. Hãy mở tài khoản khách demo trên cùng trình duyệt.');
+    throw new Error('Chưa thấy khách hàng này. Hãy tạo hồ sơ khách demo có email trên cùng trình duyệt.');
   }
   const key = orderPrefix + draft.id;
   if (read(key)) throw new Error('Đơn này đã được gửi.');

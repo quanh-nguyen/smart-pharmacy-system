@@ -22,7 +22,7 @@ const buildAuthResult = async (user) => ({
   expiresIn: accessTokenTtl()
 });
 
-const register = async ({ email, password, role }) => {
+const register = async ({ email, password, role, name }) => {
   const assignedRole = role || Roles.CUSTOMER;
   const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : email;
 
@@ -32,12 +32,12 @@ const register = async ({ email, password, role }) => {
   }
 
   // Avoid spending bcrypt CPU for a known duplicate. The unique index handles races.
-  if (await User.exists({ email: normalizedEmail })) {
-    throw new ApiError(409, 'Email đã được sử dụng.');
+  if (await User.exists({ email: normalizedEmail, role: { $in: [assignedRole, Roles.ADMIN] } })) {
+    throw new ApiError(409, 'Email đã được sử dụng cho vai trò này hoặc dành cho quản trị viên.');
   }
 
   const passwordHash = await hashPassword(password);
-  const payload = { email: normalizedEmail, password: passwordHash, role: assignedRole };
+  const payload = { ...(name ? { name } : {}), email: normalizedEmail, password: passwordHash, role: assignedRole };
   if (!env.refreshTokensEnabled) {
     // Preserve the original non-refresh contract when the feature is disabled.
     return buildAuthResult(await User.create(payload));
@@ -74,9 +74,12 @@ const register = async ({ email, password, role }) => {
   };
 };
 
-const login = async ({ email, password, totp: totpCode }) => {
+const login = async ({ email, password, role, totp: totpCode }) => {
   const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : email;
-  const user = await User.findOne({ email: normalizedEmail }).select('+password +tokenVersion +mfaSecretEncrypted +mfaLastUsedStep');
+  // Legacy clients without a role may log in only when the email is unambiguous.
+  const candidates = await User.find({ email: normalizedEmail, ...(role ? { role } : {}) })
+    .select('+password +tokenVersion +mfaSecretEncrypted +mfaLastUsedStep').limit(2);
+  const user = candidates.length === 1 ? candidates[0] : null;
   const tooLong = Buffer.byteLength(password, 'utf8') > 72;
   const candidateHash = user && !tooLong ? user.password : await getDummyHash();
   const passwordMatches = await comparePassword(tooLong ? '' : password, candidateHash);

@@ -1,0 +1,22 @@
+#status:empty{display:none}
+#status,.feedback-item,.catalog{padding:18px}
+#status{background:#e8f4f3;border-radius:10px;color:#14565b}
+.feedback-item{border-bottom:1px solid #e7eded;overflow-wrap:anywhere}
+.feedback-item p{white-space:pre-wrap;margin:12px 0}
+.new-account{margin:auto;width:min(440px,94vw);border:1px solid #d9e1e4;border-radius:16px;padding:24px;color:inherit}
+.new-account::backdrop{background:#15274766}
+.new-account form,#medicineForm{display:grid;gap:14px}
+#medicineForm{grid-template-columns:repeat(auto-fit,minmax(170px,1fr));align-items:end;margin:18px 0}
+.new-account label,.catalog label{display:grid;gap:6px}
+.new-account input,.new-account select,.catalog input,.catalog select,.catalog button,.feedback-item button{background:white;color:inherit;border:1px solid #cfdadd;border-radius:8px;padding:10px;min-width:0;font:inherit}
+.catalog button,.feedback-item button{cursor:pointer;color:#0d7480}
+.catalog button:hover,.feedback-item button:hover{background:#e8f4f3}
+#medicines{overflow:auto}
+.stats{gap:16px;margin-bottom:22px}
+#loginScreen .login-card { width: min(430px, 100%); }
+#loginScreen .login-brand { margin-bottom: 28px; }
+#loginScreen .back-link { display: inline-block; margin-top: 22px; }
+#loginScreen .login-card .button.primary { min-height: 48px; }
+.pharmacy-detail-footer {gap:10px;flex-wrap:wrap}
+.pharmacy-detail-footer button[data-approve]{background:#0d7480;color:white;border-color:#0d7480}
+td [role=alert]{color:#ad2732;white-space:normal;max-width:260px}

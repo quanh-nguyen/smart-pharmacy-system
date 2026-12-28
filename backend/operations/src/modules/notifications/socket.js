@@ -5,8 +5,8 @@ const notificationService = require('./notification.service');
 
 // Client kết nối: io(URL, { auth: { token: '<JWT>' } })
 // Lắng nghe: 'notification:new', 'order:updated'
-function initSocket(httpServer) {
-  const io = new Server(httpServer, { cors: { origin: clientOrigin } });
+function initSocket(httpServer, origins = clientOrigin) {
+  const io = new Server(httpServer, { cors: { origin: origins } });
 
   io.use((socket, next) => {
     try {

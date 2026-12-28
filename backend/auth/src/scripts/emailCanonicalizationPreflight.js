@@ -35,7 +35,7 @@ const collectBoundedReport = async (collection, { samples = 10 } = {}) => {
   // Server-side MySQL grouping replaces MongoDB aggregation and remains bounded.
   const [collisionRows] = await sqlDb.execute(`SELECT LOWER(TRIM(email)) AS normalized_email,
     COUNT(*) AS duplicates FROM users WHERE email IS NOT NULL
-    GROUP BY LOWER(TRIM(email)) HAVING COUNT(*) > 1`);
+    GROUP BY LOWER(TRIM(email)), role HAVING COUNT(*) > 1`);
   for (const row of collisionRows) {
     const canonicalEmail = row.normalized_email;
     const size = Number(row.duplicates);

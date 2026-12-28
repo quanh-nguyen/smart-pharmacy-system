@@ -13,6 +13,7 @@ const migrate = async () => {
   for (const sql of ddl.split(';').map((s) => s.trim()).filter(Boolean)) {
     await db.queryRaw(sql);
   }
+  await require("../db/emailRole")(db);
   // Enforce append-only audit and immutable role at database level as well.
   const [existingTriggers] = await db.execute(`SELECT TRIGGER_NAME FROM information_schema.TRIGGERS
     WHERE TRIGGER_SCHEMA = DATABASE()`);
